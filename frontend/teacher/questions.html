@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>題庫管理 | 教師端</title>
+    <link rel="stylesheet" href="../assets/css/global.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .filter-bar {
+            display: flex;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+            background: white;
+            padding: 1rem;
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .question-item {
+            background: white;
+            border-radius: var(--radius-md);
+            padding: 1.5rem;
+            margin-bottom: 1rem;
+            border: 1px solid #E5E7EB;
+            transition: all 0.2s;
+        }
+
+        .question-item:hover {
+            box-shadow: var(--shadow-md);
+            border-color: var(--primary-light);
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 2.5rem;
+            border-radius: 16px;
+            width: 95%;
+            max-width: 650px;
+            max-height: 85vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            animation: modalSlideIn 0.3s ease-out;
+        }
+
+        @keyframes modalSlideIn {
+            from {
+                transform: translateY(20px);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .form-group label {
+            font-weight: 600;
+            color: #374151;
+            margin-bottom: 0.5rem;
+            display: block;
+        }
+
+        .form-input {
+            border: 2px solid #E5E7EB;
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            transition: all 0.2s;
+            font-size: 1rem;
+        }
+
+        .form-input:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+            outline: none;
+        }
+
+        .option-row {
+            background: #F9FAFB;
+            padding: 0.75rem;
+            border-radius: 8px;
+            border: 1px solid #E5E7EB;
+            transition: all 0.2s;
+        }
+
+        .option-row:hover {
+            border-color: var(--primary-light);
+            background: #F3F4F6;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="layout-container">
+        <!-- 側邊欄 -->
+        <aside class="sidebar">
+            <div class="brand">
+                <i class="fas fa-chalkboard-teacher"></i>
+                <span>評量系統 (教師)</span>
+            </div>
+            <nav class="nav-menu">
+                <a href="dashboard.html" class="nav-item"><i class="fas fa-home"></i><span>總覽</span></a>
+                <a href="questions.html" class="nav-item active"><i class="fas fa-database"></i><span>題庫管理</span></a>
+                <a href="exams.html" class="nav-item"><i class="fas fa-file-alt"></i><span>測驗管理</span></a>
+                <a href="grades.html" class="nav-item"><i class="fas fa-chart-bar"></i><span>成績查詢</span></a>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="user-profile" style="cursor: pointer;" onclick="location.href='profile.html'">
+                    <div class="avatar" style="background-color: var(--secondary);">師</div>
+                    <div class="user-info">
+                        <h4 id="userName">Teacher</h4>
+                        <span style="font-size: 0.75rem;">點擊修改個人資料</span>
+                    </div>
+                </div>
+                <button onclick="logout()" class="btn btn-danger" style="width: 100%; justify-content: center;"><i
+                        class="fas fa-sign-out-alt"></i> 登出</button>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <div class="page-header">
+                <div class="page-title">
+                    <h1>📚 題庫管理</h1>
+                    <p>新增、編輯與管理所有評量題目</p>
+                </div>
+                <div class="header-actions">
+                    <button class="btn btn-danger" onclick="deleteAllQuestions()" style="margin-right: 0.5rem;"><i
+                            class="fas fa-trash-alt"></i> 清空題庫</button>
+                    <button class="btn btn-outline" onclick="openImportModal()"><i class="fas fa-file-import"></i>
+                        匯入題目</button>
+                    <button class="btn btn-primary" onclick="openModal()"><i class="fas fa-plus"></i> 新增題目</button>
+                </div>
+            </div>
+
+            <!-- 篩選列 -->
+            <div class="filter-bar">
+                <select id="filterCategory" class="form-input" style="width: auto;">
+                    <option value="">所有分類</option>
+                </select>
+                <input type="text" id="filterKeyword" class="form-input" placeholder="搜尋題目關鍵字..." style="flex: 1;">
+                <button class="btn btn-primary" onclick="loadQuestions()">搜尋</button>
+            </div>
+
+            <!-- 題目列表 -->
+            <div id="questionsList">
+                <div style="text-align: center; padding: 2rem; color: #9CA3AF;">載入中...</div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 新增/編輯題目 Modal -->
+    <div id="questionModal" class="modal">
+        <div class="modal-content">
+            <h2 style="margin-bottom: 1.5rem;" id="modalTitle">新增題目</h2>
+            <form id="questionForm">
+                <input type="hidden" name="id" id="questionId">
+
+                <div class="form-group">
+                    <label>題目內容</label>
+                    <textarea name="content" id="content" class="form-input" rows="3" required></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label>題型</label>
+                    <select name="type" id="type" class="form-input" onchange="toggleOptionFields()">
+                        <option value="SINGLE_CHOICE">單選題</option>
+                        <option value="MULTIPLE_CHOICE">多選題</option>
+                        <option value="TRUE_FALSE">是非題</option>
+                        <option value="SHORT_ANSWER">簡答題</option>
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label>分數 (Points)</label>
+                    <input type="number" name="points" id="points" class="form-input" value="10" required>
+                </div>
+
+                <!-- 選項區域 -->
+                <div id="optionsArea"
+                    style="background: #F8FAFC; padding: 1.5rem; border-radius: 12px; margin-top: 1.5rem;">
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                        <label style="font-weight: 600; color: #1E293B; margin: 0;">選項設定</label>
+                        <span style="font-size: 0.85rem; color: #64748B;">請勾選正確答案</span>
+                    </div>
+
+                    <div id="optionsContainer" style="display: flex; flex-direction: column; gap: 0.75rem;">
+                        <!-- 動態生成選項 -->
+                    </div>
+
+                    <button type="button" class="btn btn-outline"
+                        style="width: 100%; margin-top: 1rem; border-style: dashed;" onclick="addOption()">
+                        <i class="fas fa-plus"></i> 新增選項
+                    </button>
+                </div>
+
+                <!-- 答案區域 (是非/簡答用) -->
+                <div id="simpleAnswerArea" style="display: none; margin-top: 1rem;">
+                    <label>正確答案</label>
+                    <select id="trueFalseAnswer" class="form-input">
+                        <option value="True">正確 (True)</option>
+                        <option value="False">錯誤 (False)</option>
+                    </select>
+                    <!-- 簡答題不需要標準答案輸入，或者僅供參考 -->
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 2rem;">
+                    <button type="button" class="btn btn-outline" onclick="closeModal()">取消</button>
+                    <button type="submit" class="btn btn-primary">儲存</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="../assets/js/api.js"></script>
+    <script>
+        // 初始化
+        checkAuth('TEACHER');
+        let allQuestions = [];
+
+        async function loadQuestions() {
+            try {
+                const res = await apiGet('/questions/questions.php');
+                if (res.success) {
+                    allQuestions = res.data;
+
+                    // 更新分類下拉選單
+                    const categories = [...new Set(allQuestions.map(q => q.Category).filter(c => c))];
+                    const categorySelect = document.getElementById('filterCategory');
+                    const currentValue = categorySelect.value;
+                    categorySelect.innerHTML = '<option value="">所有分類</option>' +
+                        categories.map(cat => `<option value="${cat}">${cat}</option>`).join('');
+                    categorySelect.value = currentValue;
+
+                    // 篩選題目
+                    const category = document.getElementById('filterCategory').value;
+                    const keyword = document.getElementById('filterKeyword').value.toLowerCase();
+
+                    const filtered = allQuestions.filter(q => {
+                        const matchCategory = !category || q.Category === category;
+                        const matchKeyword = !keyword || q.Content.toLowerCase().includes(keyword);
+                        return matchCategory && matchKeyword;
+                    });
+
+                    renderQuestions(filtered);
+                } else {
+                    alert('載入失敗');
+                }
+            } catch (error) {
+                alert('載入錯誤: ' + error.message);
+            }
+        }
+
+        function renderQuestions(questions) {
+            const list = document.getElementById('questionsList');
+            if (questions.length === 0) {
+                list.innerHTML = '<p style="text-align: center; color: #9CA3AF;">目前沒有題目</p>';
+                return;
+            }
+
+            list.innerHTML = questions.map(q => `
+                <div class="question-item">
+                    <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem;">
+                        <span class="badge ${getBadgeColor(q.QuestionType)}">${getBadgeName(q.QuestionType)}</span>
+                        <span style="font-weight: bold; color: #6B7280;">${q.Points} 分</span>
+                    </div>
+                    <p style="font-size: 1.1rem; margin-bottom: 1rem;">${q.Content}</p>
+                    <div style="display: flex; gap: 0.5rem;">
+                        <button class="btn btn-outline" style="padding: 4px 8px; font-size: 0.8rem;" onclick="editQuestion(${q.QuestionID})"><i class="fas fa-edit"></i> 編輯</button>
+                        <button class="btn btn-danger" style="padding: 4px 8px; font-size: 0.8rem;" onclick="deleteQuestion(${q.QuestionID})"><i class="fas fa-trash"></i> 刪除</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function getBadgeColor(type) {
+            return {
+                'SINGLE_CHOICE': 'badge-primary',
+                'MULTIPLE_CHOICE': 'badge-warning',
+                'TRUE_FALSE': 'badge-info',
+                'SHORT_ANSWER': 'badge-secondary'
+            }[type] || 'badge-primary';
+        }
+
+        function getBadgeName(type) {
+            return {
+                'SINGLE_CHOICE': '單選題',
+                'MULTIPLE_CHOICE': '多選題',
+                'TRUE_FALSE': '是非題',
+                'SHORT_ANSWER': '簡答題'
+            }[type] || type;
+        }
+
+        // Modal 操作相關
+        function openModal() {
+            document.getElementById('questionForm').reset();
+            document.getElementById('questionId').value = '';
+            document.getElementById('modalTitle').textContent = '新增題目';
+            document.getElementById('questionModal').classList.add('active');
+            toggleOptionFields();
+        }
+
+        function closeModal() {
+            document.getElementById('questionModal').classList.remove('active');
+        }
+
+        function toggleOptionFields() {
+            const type = document.getElementById('type').value;
+            const optionsArea = document.getElementById('optionsArea');
+            const simpleArea = document.getElementById('simpleAnswerArea');
+            const tfSelect = document.getElementById('trueFalseAnswer');
+            const container = document.getElementById('optionsContainer');
+
+            if (type === 'SINGLE_CHOICE' || type === 'MULTIPLE_CHOICE') {
+                optionsArea.style.display = 'block';
+                simpleArea.style.display = 'none';
+                if (container.children.length === 0) {
+                    // 預設給 4 個選項
+                    for (let i = 0; i < 4; i++) addOption();
+                }
+            } else if (type === 'TRUE_FALSE') {
+                optionsArea.style.display = 'none';
+                simpleArea.style.display = 'block';
+                tfSelect.style.display = 'block';
+            } else {
+                // Short Answer
+                optionsArea.style.display = 'none';
+                simpleArea.style.display = 'none';
+            }
+        }
+
+        function addOption() {
+            const container = document.getElementById('optionsContainer');
+            const idx = container.children.length;
+            const type = document.getElementById('type').value === 'MULTIPLE_CHOICE' ? 'checkbox' : 'radio';
+
+            const div = document.createElement('div');
+            div.className = 'option-row';
+            div.style.display = 'flex';
+            div.style.alignItems = 'center';
+            div.style.gap = '0.75rem';
+
+            div.innerHTML = `
+                <div style="display: flex; align-items: center; justify-content: center; width: 24px; height: 24px;">
+                    <input type="${type}" name="correct_option" value="${idx}" style="cursor: pointer; width: 18px; height: 18px; accent-color: var(--primary-color);">
+                </div>
+                <input type="text" class="form-input option-text" placeholder="選項 ${idx + 1}" required style="flex: 1; border: 1px solid #E2E8F0; padding: 0.5rem 0.75rem;">
+                <button type="button" class="btn" onclick="this.parentElement.remove()" 
+                    style="color: #EF4444; background: none; border: none; padding: 0.5rem; cursor: pointer; border-radius: 6px; transition: background 0.2s;">
+                    <i class="fas fa-trash-alt"></i>
+                </button>
+            `;
+
+            // Add hover effect for delete button
+            const delBtn = div.querySelector('button');
+            delBtn.onmouseover = () => delBtn.style.background = '#FEF2F2';
+            delBtn.onmouseout = () => delBtn.style.background = 'none';
+
+            container.appendChild(div);
+        }
+
+        document.getElementById('questionForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const type = document.getElementById('type').value;
+            const content = document.getElementById('content').value;
+            const points = document.getElementById('points').value;
+
+            let data = {
+                type, content, points
+            };
+
+            // 處理答案
+            if (type === 'SINGLE_CHOICE' || type === 'MULTIPLE_CHOICE') {
+                const opts = [];
+                const correct = [];
+                const optionInputs = document.querySelectorAll('.option-text');
+                const radioInputs = document.querySelectorAll('input[name="correct_option"]');
+
+                optionInputs.forEach((input, idx) => {
+                    opts.push(input.value);
+                    if (radioInputs[idx].checked) correct.push(idx); // 這裡存 Index 也可以，或是存內容
+                    // 為了方便，我們存 index，後端存取時比較單純
+                    // 等等，原本設計是比對 "內容" 還是 "Index"？
+                    // questions.php 寫的是： $isCorrect = ($userAns == $correctAnswer);
+                    // 前端 student/exam_take.html 顯示選項時是：value="${i}" 或 value="${opt}"
+                    // 為了避免內容修改導致答案對不上，通常存 Index 較穩定，但若 shuffle 選項就會亂。
+                    // 簡單起見：存 Index。
+                });
+
+                data.options = opts;
+                data.answer = (type === 'SINGLE_CHOICE') ? correct[0] : correct;
+
+                if (correct.length === 0) {
+                    alert('請至少選擇一個正確答案');
+                    return;
+                }
+            } else if (type === 'TRUE_FALSE') {
+                data.answer = document.getElementById('trueFalseAnswer').value;
+            } else {
+                data.answer = ''; // 簡答題暫無標準答案
+            }
+
+            const res = await apiPost('/questions/questions.php', data);
+            if (res.success) {
+                alert('儲存成功');
+                closeModal();
+                loadQuestions();
+            } else {
+                alert(res.message);
+            }
+        });
+
+        async function deleteQuestion(id) {
+            if (!confirm('確定刪除此題目？')) return;
+            const res = await fetch(`/backend/api/questions/questions.php?id=${id}`, { method: 'DELETE' });
+            if (res.ok) {
+                loadQuestions();
+            } else {
+                alert('刪除失敗');
+            }
+        }
+
+        async function deleteAllQuestions() {
+            if (!confirm('⚠️ 嚴重警告！\n\n確定要刪除「所有題目」嗎？\n這將會清空整個題庫，且無法復原！')) return;
+            if (!confirm('請再次確認：您真的要刪除全部題目嗎？')) return;
+
+            try {
+                const res = await fetch('/backend/api/questions/questions.php?all=true', { method: 'DELETE' });
+                const json = await res.json();
+                if (res.ok && json.success) {
+                    alert('已清空所有題目');
+                    loadQuestions();
+                } else {
+                    alert('清空失敗: ' + (json.message || '未知錯誤'));
+                }
+            } catch (e) {
+                alert('系統錯誤');
+            }
+        }
+
+        function checkAuth(role) {
+            // ... 略 (可共用)
+            apiGet('/auth/session.php').then(res => {
+                if (!res.success || res.data.role !== role) location.href = '../index.html';
+                document.getElementById('userName').textContent = res.data.username;
+                loadQuestions();
+            });
+        }
+
+        function logout() {
+            apiPost('/auth/logout.php').then(() => location.href = '../index.html');
+        }
+    </script>
+</body>
+
+</html>

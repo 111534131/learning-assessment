@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>數位學習評量系統 - 登入</title>
+    <link rel="stylesheet" href="assets/css/global.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .login-page {
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(135deg, #4F46E5 0%, #06B6D4 100%);
+            padding: 20px;
+        }
+
+        .login-box {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 3rem;
+            border-radius: 1.5rem;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.25);
+            width: 100%;
+            max-width: 480px;
+            transition: transform 0.3s;
+        }
+
+        .login-box:hover {
+            transform: translateY(-5px);
+        }
+
+        .brand-header {
+            text-align: center;
+            margin-bottom: 2.5rem;
+        }
+
+        .brand-icon {
+            font-size: 3rem;
+            color: var(--primary);
+            margin-bottom: 1rem;
+            display: inline-block;
+        }
+
+        .brand-title {
+            font-size: 1.75rem;
+            font-weight: 800;
+            color: #111827;
+            margin-bottom: 0.5rem;
+        }
+
+        .brand-subtitle {
+            color: #6B7280;
+            font-size: 0.95rem;
+        }
+
+        .form-group {
+            margin-bottom: 1.5rem;
+            position: relative;
+        }
+
+        .form-group label {
+            display: block;
+            margin-bottom: 0.5rem;
+            color: #374151;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .input-icon {
+            position: absolute;
+            left: 1rem;
+            top: 2.3rem;
+            color: #9CA3AF;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 0.75rem 1rem 0.75rem 2.5rem;
+            border: 2px solid #E5E7EB;
+            border-radius: 0.75rem;
+            font-size: 1rem;
+            transition: all 0.2s;
+            background-color: #F9FAFB;
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: var(--primary);
+            background-color: white;
+            box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.1);
+        }
+
+        .btn-login {
+            width: 100%;
+            padding: 1rem;
+            background: linear-gradient(90deg, #4F46E5 0%, #4338CA 100%);
+            color: white;
+            border: none;
+            border-radius: 0.75rem;
+            font-size: 1.1rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            margin-top: 1rem;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .btn-login:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px -10px rgba(79, 70, 229, 0.5);
+        }
+
+        .alert {
+            padding: 1rem;
+            border-radius: 0.75rem;
+            margin-bottom: 1.5rem;
+            display: none;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .alert-error {
+            background-color: #FEF2F2;
+            color: #B91C1C;
+            border: 1px solid #FECACA;
+        }
+
+        .alert-success {
+            background-color: #ECFDF5;
+            color: #047857;
+            border: 1px solid #A7F3D0;
+        }
+
+        .quick-login {
+            margin-top: 2rem;
+            padding-top: 1.5rem;
+            border-top: 1px solid #F3F4F6;
+        }
+
+        .quick-login p {
+            text-align: center;
+            color: #9CA3AF;
+            font-size: 0.85rem;
+            margin-bottom: 1rem;
+            font-weight: 500;
+        }
+
+        .quick-btn-group {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 0.75rem;
+        }
+
+        .btn-quick {
+            padding: 0.5rem;
+            background-color: white;
+            border: 1px solid #E5E7EB;
+            border-radius: 0.5rem;
+            color: #6B7280;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-quick:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+            background-color: #EEF2FF;
+        }
+
+        /* 動畫 */
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .login-box>* {
+            animation: fadeIn 0.5s ease-out forwards;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="login-page">
+        <div class="login-box">
+            <div class="brand-header">
+                <div class="brand-icon">
+                    <i class="fas fa-graduation-cap"></i>
+                </div>
+                <h1 class="brand-title">數位學習評量系統</h1>
+                <p class="brand-subtitle">Self-Learning Assessment System</p>
+            </div>
+
+            <div id="alert" class="alert" style="display: none;"></div>
+
+            <form id="loginForm">
+                <div class="form-group">
+                    <label for="user_id">使用者帳號</label>
+                    <i class="fas fa-user input-icon"></i>
+                    <input type="text" id="user_id" name="user_id" class="form-input" placeholder="請輸入學號或職工號" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="password">密碼</label>
+                    <i class="fas fa-lock input-icon"></i>
+                    <input type="password" id="password" name="password" class="form-input" placeholder="請輸入密碼"
+                        required>
+                </div>
+
+                <button type="submit" class="btn-login">
+                    登入系統 <i class="fas fa-arrow-right"></i>
+                </button>
+            </form>
+
+
+        </div>
+    </div>
+
+    <script src="assets/js/api.js"></script>
+    <script>
+        const loginForm = document.getElementById('loginForm');
+        const alertBox = document.getElementById('alert');
+
+        loginForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const formData = {
+                user_id: document.getElementById('user_id').value,
+                password: document.getElementById('password').value
+            };
+
+            // 顯示載入中
+            const btn = document.querySelector('.btn-login');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 驗證中...';
+            btn.disabled = true;
+
+            try {
+                const response = await fetch('/backend/api/auth/login.php', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(formData)
+                });
+
+                const data = await response.json();
+
+                if (data.success) {
+                    showAlert('登入成功！正在準備您的儀表板...', 'success');
+
+                    // 根據角色跳轉
+                    setTimeout(() => {
+                        const targetUrl =
+                            data.data.role === 'ADMIN' ? 'frontend/admin/dashboard.html' :
+                                data.data.role === 'TEACHER' ? 'frontend/teacher/dashboard.html' :
+                                    'frontend/student/dashboard.html';
+
+                        // 注意：因為現在位置在 frontend/index.html (透過 rewrite 或直接訪問)
+                        // 我們要確保路徑正確。如果是直接開 index.php 重導向過來，路徑是 /frontend/index.html
+                        // 所以跳轉時要往下找
+
+                        // 簡單處理：直接用絕對路徑
+                        const basePath = window.location.pathname.includes('/frontend/') ? '' : 'frontend/';
+
+                        let redirectPath = '';
+                        switch (data.data.role) {
+                            case 'ADMIN': redirectPath = 'admin/dashboard.html'; break;
+                            case 'TEACHER': redirectPath = 'teacher/dashboard.html'; break;
+                            case 'STUDENT': redirectPath = 'student/dashboard.html'; break;
+                        }
+
+                        window.location.href = redirectPath;
+                    }, 800);
+                } else {
+                    showAlert(data.message, 'error');
+                    btn.innerHTML = originalText;
+                    btn.disabled = false;
+                }
+            } catch (error) {
+                console.error('Login error:', error);
+                showAlert('連線錯誤，請確認伺服器狀態', 'error');
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            }
+        });
+
+        function showAlert(message, type) {
+            alertBox.innerHTML = type === 'success'
+                ? '<i class="fas fa-check-circle"></i> ' + message
+                : '<i class="fas fa-exclamation-circle"></i> ' + message;
+
+            alertBox.className = `alert alert-${type}`;
+            alertBox.style.display = 'flex';
+        }
+
+
+    </script>
+</body>
+
+</html>

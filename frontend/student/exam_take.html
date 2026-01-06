@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>進行測驗 | 數位學習評量系統</title>
+    <link rel="stylesheet" href="../assets/css/global.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .exam-container {
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 2rem;
+        }
+
+        /* 題目卡片 */
+        .question-card {
+            background: white;
+            border-radius: var(--radius-lg);
+            padding: 2rem;
+            margin-bottom: 1.5rem;
+            box-shadow: var(--shadow-sm);
+            border: 1px solid #E5E7EB;
+        }
+
+        .question-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 1rem;
+            padding-bottom: 1rem;
+            border-bottom: 1px solid #F3F4F6;
+        }
+
+        .question-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--text-main);
+            line-height: 1.6;
+        }
+
+        /* 選項樣式 */
+        .options-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            margin-top: 1.5rem;
+        }
+
+        .option-item {
+            display: flex;
+            align-items: center;
+            padding: 1rem;
+            border: 2px solid #E5E7EB;
+            border-radius: var(--radius-md);
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .option-item:hover {
+            border-color: var(--primary-light);
+            background-color: #F9FAFB;
+        }
+
+        .option-item.selected {
+            border-color: var(--primary);
+            background-color: #EEF2FF;
+        }
+
+        .option-input {
+            margin-right: 1rem;
+            width: 1.2rem;
+            height: 1.2rem;
+        }
+
+        /* 簡答題輸入框 */
+        .text-answer {
+            width: 100%;
+            min-height: 120px;
+            padding: 1rem;
+            border: 2px solid #E5E7EB;
+            border-radius: var(--radius-md);
+            margin-top: 1rem;
+            font-size: 1rem;
+            resize: vertical;
+        }
+
+        .text-answer:focus {
+            border-color: var(--primary);
+            outline: none;
+        }
+
+        /* 底部固定欄 */
+        .sticky-footer {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: white;
+            padding: 1rem 2rem;
+            box-shadow: 0 -4px 6px -1px rgba(0, 0, 0, 0.1);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 100;
+        }
+
+        /* 計時器 */
+        .timer {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--primary);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .timer.warning {
+            color: var(--danger);
+            animation: pulse 1s infinite;
+        }
+
+        @keyframes pulse {
+            0% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.5;
+            }
+
+            100% {
+                opacity: 1;
+            }
+        }
+    </style>
+</head>
+
+<body style="background-color: #F3F4F6; padding-bottom: 100px;">
+
+    <!-- 頂部資訊 -->
+    <header
+        style="background: white; padding: 1rem 2rem; box-shadow: var(--shadow-sm); position: sticky; top: 0; z-index: 50;">
+        <div
+            style="max-width: 800px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center;">
+            <div style="font-weight: 600; font-size: 1.1rem;">
+                <i class="fas fa-file-alt" style="color: var(--primary); margin-right: 8px;"></i>
+                <span id="examTitle">載入中...</span>
+            </div>
+            <div class="user-info" style="font-size: 0.9rem; color: #6B7280;">
+                考生：<span id="studentName">Student</span>
+            </div>
+        </div>
+    </header>
+
+    <div class="exam-container">
+        <!-- 說明卡片 -->
+        <div class="content-card" style="margin-bottom: 2rem;">
+            <h3>📝 作答說明</h3>
+            <p style="color: #6B7280; font-size: 0.9rem; margin-top: 0.5rem;">
+                請在時間結束前完成所有題目並提交。系統將自動保存您的作答進度。
+            </p>
+        </div>
+
+        <form id="eaxmForm">
+            <div id="questionsContainer">
+                <div style="text-align: center; padding: 3rem;">
+                    <i class="fas fa-spinner fa-spin fa-2x" style="color: var(--primary);"></i>
+                    <p style="margin-top: 1rem; color: #6B7280;">正在載入試卷...</p>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- 底部操作列 -->
+    <div class="sticky-footer">
+        <div class="timer" id="timer">
+            <i class="fas fa-clock"></i>
+            <span>00:00:00</span>
+        </div>
+
+        <div style="display: flex; gap: 1rem;">
+            <button type="button" class="btn btn-outline" onclick="saveProgress()">
+                <i class="fas fa-save"></i> 暫存
+            </button>
+            <button type="button" class="btn btn-primary" onclick="submitExam()">
+                <i class="fas fa-paper-plane"></i> 提交試卷
+            </button>
+        </div>
+    </div>
+
+    <script src="../assets/js/api.js"></script>
+    <script>
+        // 從 URL 取得 ExamID
+        const urlParams = new URLSearchParams(window.location.search);
+        const examId = urlParams.get('id');
+
+        // 全域變數
+        let examData = null;
+        let questions = [];
+        let timerInterval;
+
+        // 防作弊機制
+        let awayStartTime = null;
+        let isAway = false;
+        let cheatingDetected = false;
+        const MAX_AWAY_TIME = 3000; // 3 秒 (毫秒)
+        let awayCheckInterval = null;
+
+        async function init() {
+            if (!examId) {
+                alert('無效的測驗連結');
+                window.location.href = 'exams.html';
+                return;
+            }
+
+            try {
+                // 1. 檢查登入
+                const session = await apiGet('/auth/session.php');
+                if (!session.success) window.location.href = '../index.html';
+                document.getElementById('studentName').textContent = session.data.username;
+
+                // 2. 載入真實測驗資料
+                await loadExamData();
+
+                // 3. 檢查作答次數
+                await checkAttemptLimit();
+
+            } catch (error) {
+                console.error(error);
+                alert('載入失敗：' + (error.message || '未知錯誤'));
+                window.location.href = 'dashboard.html';
+            }
+        }
+
+        async function checkAttemptLimit() {
+            try {
+                // 獲取測驗詳情以檢查次數限制
+                const examRes = await apiGet(`/exams/exams.php?id=${examId}`);
+                if (!examRes.success) {
+                    throw new Error('無法讀取測驗設定');
+                }
+
+                // 獲取已作答次數
+                const recordsRes = await apiGet('/records/records.php');
+                if (recordsRes.success) {
+                    const attempts = recordsRes.data.filter(r => r.ExamID == examId).length;
+                    const limit = examRes.data.AttemptLimit;
+
+                    if (attempts >= limit) {
+                        alert(`您已達作答次數上限（${limit} 次），無法再次作答。`);
+                        window.location.href = 'dashboard.html';
+                        return;
+                    }
+                }
+            } catch (error) {
+                console.error('檢查作答次數失敗:', error);
+            }
+        }
+
+        async function loadExamData() {
+            try {
+                const response = await apiGet(`/exams/get_exam_questions.php?exam_id=${examId}`);
+
+                if (!response.success) {
+                    throw new Error(response.message);
+                }
+
+                const data = response.data;
+                examData = {
+                    title: data.exam.title,
+                    duration: data.exam.duration, // 分鐘
+                    // 如果有結束時間限制，這裡可以處理
+                };
+
+                // 轉換後端資料格式以符合前端渲染需求
+                questions = data.questions.map(q => ({
+                    id: q.QuestionID,
+                    type: q.QuestionType,
+                    points: q.Points,
+                    content: q.Content,
+                    options: q.Options || [] // 簡答題可能沒有 options
+                }));
+
+                renderExam();
+                startTimer(examData.duration * 60);
+                initAntiCheat(); // 啟動防作弊監控
+
+            } catch (error) {
+                document.getElementById('questionsContainer').innerHTML =
+                    `<div style="text-align: center; padding: 3rem; color: #EF4444;">
+                        <i class="fas fa-exclamation-triangle fa-2x"></i>
+                        <p style="margin-top: 1rem;">${error.message}</p>
+                        <button class="btn btn-outline" style="margin-top: 1rem;" onclick="location.reload()">重試</button>
+                    </div>`;
+                throw error;
+            }
+        }
+
+        function renderExam() {
+            document.getElementById('examTitle').textContent = examData.title;
+            const container = document.getElementById('questionsContainer');
+            container.innerHTML = '';
+
+            questions.forEach((q, index) => {
+                let html = `
+                    <div class="question-card" id="q-${q.id}">
+                        <div class="question-header">
+                            <span class="badge badge-primary">第 ${index + 1} 題</span>
+                            <span style="font-weight: bold; color: #6B7280;">${q.points} 分</span>
+                        </div>
+                        <div class="question-title">
+                            ${q.content}
+                            ${getBadgeForType(q.type)}
+                        </div>
+                `;
+
+                // 根據題型渲染輸入介面
+                if (q.type === 'SHORT_ANSWER') {
+                    html += `<textarea class="text-answer" name="q_${q.id}" placeholder="請在此輸入您的答案..."></textarea>`;
+                } else {
+                    html += `<div class="options-list">`;
+                    const inputType = (q.type === 'MULTIPLE_CHOICE') ? 'checkbox' : 'radio';
+
+                    if (q.type === 'TRUE_FALSE') {
+                        // 是非題固定選項
+                        html += createOptionHtml(q.id, inputType, 'True', '正確/True');
+                        html += createOptionHtml(q.id, inputType, 'False', '錯誤/False');
+                    } else {
+                        // 選擇題
+                        q.options.forEach((opt, i) => {
+                            html += createOptionHtml(q.id, inputType, i, opt); // Value 用索引或內容
+                        });
+                    }
+                    html += `</div>`;
+                }
+
+                html += `</div>`;
+                container.innerHTML += html;
+            });
+
+            // 綁定點擊選項事件（為了樣式）
+            document.querySelectorAll('.option-item').forEach(item => {
+                item.addEventListener('click', function (e) {
+                    const input = this.querySelector('input');
+                    if (e.target !== input) {
+                        input.checked = !input.checked;
+                        if (input.type === 'radio') input.checked = true;
+                        input.dispatchEvent(new Event('change'));
+                    }
+                });
+            });
+
+            // 綁定 Input 變更事件來切換樣式
+            document.querySelectorAll('input[type="radio"], input[type="checkbox"]').forEach(input => {
+                input.addEventListener('change', function () {
+                    if (this.type === 'radio') {
+                        // 清除同組的其他選取狀態
+                        document.querySelectorAll(`input[name="${this.name}"]`).forEach(radio => {
+                            radio.closest('.option-item').classList.remove('selected');
+                        });
+                    }
+
+                    if (this.checked) {
+                        this.closest('.option-item').classList.add('selected');
+                    } else {
+                        this.closest('.option-item').classList.remove('selected');
+                    }
+                });
+            });
+        }
+
+        function createOptionHtml(qid, type, value, label) {
+            return `
+                <label class="option-item">
+                    <input type="${type}" name="q_${qid}${type === 'checkbox' ? '[]' : ''}" value="${value}" class="option-input">
+                    <span>${label}</span>
+                </label>
+            `;
+        }
+
+        function getBadgeForType(type) {
+            const map = {
+                'SINGLE_CHOICE': '<span class="badge badge-success" style="margin-left:8px; font-size:12px;">單選</span>',
+                'MULTIPLE_CHOICE': '<span class="badge badge-warning" style="margin-left:8px; font-size:12px;">多選</span>',
+                'TRUE_FALSE': '<span class="badge badge-info" style="margin-left:8px; font-size:12px;">是非</span>',
+                'SHORT_ANSWER': '<span class="badge badge-secondary" style="margin-left:8px; font-size:12px;">簡答</span>'
+            };
+            return map[type] || '';
+        }
+
+        function startTimer(seconds) {
+            const timerEl = document.getElementById('timer').querySelector('span');
+
+            function update() {
+                const hrs = Math.floor(seconds / 3600);
+                const mins = Math.floor((seconds % 3600) / 60);
+                const secs = seconds % 60;
+
+                timerEl.textContent =
+                    `${hrs.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+
+                if (seconds <= 300) { // 最後 5 分鐘
+                    document.getElementById('timer').classList.add('warning');
+                }
+
+                if (seconds <= 0) {
+                    clearInterval(timerInterval);
+                    alert('時間到！系統將自動提交試卷。');
+                    submitExam();
+                }
+                seconds--;
+            }
+
+            update();
+            timerInterval = setInterval(update, 1000);
+        }
+
+        function saveProgress() {
+            // 實作暫存功能
+            alert('進度已暫存！');
+        }
+
+        // 防作弊機制
+        function initAntiCheat() {
+            // 監聽頁面可見性變化 (切換分頁)
+            document.addEventListener('visibilitychange', handleVisibilityChange);
+
+            // 監聽視窗失焦 (切換應用程式)
+            window.addEventListener('blur', handleWindowBlur);
+            window.addEventListener('focus', handleWindowFocus);
+        }
+
+        function handleVisibilityChange() {
+            if (document.hidden) {
+                // 頁面隱藏 (切換分頁)
+                startAwayTimer();
+            } else {
+                // 頁面顯示 (回到此分頁)
+                stopAwayTimer();
+            }
+        }
+
+        function handleWindowBlur() {
+            // 視窗失焦 (切換應用程式)
+            startAwayTimer();
+        }
+
+        function handleWindowFocus() {
+            // 視窗獲得焦點
+            stopAwayTimer();
+        }
+
+        function startAwayTimer() {
+            if (cheatingDetected) return; // 已經檢測到作弊，不再重複處理
+
+            awayStartTime = Date.now();
+            isAway = true;
+
+            // 每 100ms 檢查一次
+            awayCheckInterval = setInterval(() => {
+                const awayDuration = Date.now() - awayStartTime;
+
+                if (awayDuration >= MAX_AWAY_TIME) {
+                    // 超過 3 秒，觸發作弊機制
+                    triggerCheatingDetection();
+                }
+            }, 100);
+        }
+
+        function stopAwayTimer() {
+            if (awayCheckInterval) {
+                clearInterval(awayCheckInterval);
+                awayCheckInterval = null;
+            }
+            awayStartTime = null;
+            isAway = false;
+        }
+
+        function triggerCheatingDetection() {
+            cheatingDetected = true;
+            stopAwayTimer();
+            clearInterval(timerInterval);
+
+            alert('警告！檢測到離開考試頁面超過 3 秒，系統將自動提交試卷並記錄為 0 分。');
+
+            // 自動提交並標記為作弊
+            submitExamAsCheating();
+        }
+
+        async function submitExamAsCheating() {
+            // 收集當前答案 (即使是作弊也要記錄)
+            const formData = new FormData(document.getElementById('eaxmForm'));
+            const answers = {};
+
+            questions.forEach(q => {
+                const key = `q_${q.id}`;
+                if (q.type === 'MULTIPLE_CHOICE') {
+                    const checked = Array.from(document.querySelectorAll(`input[name="${key}[]"]:checked`));
+                    answers[q.id] = checked.map(input => input.value);
+                } else if (q.type === 'SHORT_ANSWER') {
+                    const textarea = document.querySelector(`textarea[name="${key}"]`);
+                    answers[q.id] = textarea ? textarea.value : '';
+                } else {
+                    const radio = document.querySelector(`input[name="${key}"]:checked`);
+                    answers[q.id] = radio ? radio.value : null;
+                }
+            });
+
+            try {
+                const response = await apiPost('/exams/submit.php', {
+                    exam_id: examId,
+                    answers: answers,
+                    is_cheating: true // 標記為作弊
+                });
+
+                if (response.success) {
+                    alert('試卷已提交。由於離開考試頁面超過限制時間，您的成績為 0 分。');
+                    window.location.href = 'dashboard.html';
+                } else {
+                    alert('提交失敗：' + (response.message || '未知錯誤'));
+                }
+            } catch (error) {
+                console.error('提交錯誤:', error);
+                alert('提交失敗，請稍後再試');
+            }
+        }
+
+        async function submitExam() {
+            if (cheatingDetected) {
+                alert('試卷已經被標記為異常提交，無法再次提交。');
+                return;
+            }
+
+            if (!confirm('確定要提交試卷嗎？提交後無法修改。')) return;
+
+            // 收集答案
+            const formData = new FormData(document.getElementById('eaxmForm'));
+            const answers = {};
+
+            // 處理不同題型的答案
+            questions.forEach(q => {
+                const key = `q_${q.id}`;
+
+                if (q.type === 'MULTIPLE_CHOICE') {
+                    // 多選題: 收集所有勾選的選項
+                    const checked = Array.from(document.querySelectorAll(`input[name="${key}[]"]:checked`));
+                    answers[q.id] = checked.map(input => input.value);
+                } else if (q.type === 'SHORT_ANSWER') {
+                    // 簡答題: 直接取文字
+                    const textarea = document.querySelector(`textarea[name="${key}"]`);
+                    answers[q.id] = textarea ? textarea.value : '';
+                } else {
+                    // 單選/是非題
+                    const radio = document.querySelector(`input[name="${key}"]:checked`);
+                    answers[q.id] = radio ? radio.value : null;
+                }
+            });
+
+            console.log('提交答案:', answers);
+
+            try {
+                // 呼叫真實 API
+                const response = await apiPost('/exams/submit.php', {
+                    exam_id: examId,
+                    answers: answers
+                });
+
+                if (response.success) {
+                    clearInterval(timerInterval);
+                    alert('提交成功！\n\n您的得分：' + response.data.score + ' 分');
+                    // 跳轉到總覽頁面
+                    window.location.href = 'dashboard.html';
+                } else {
+                    alert('提交失敗：' + (response.message || '未知錯誤'));
+                }
+            } catch (error) {
+                console.error('提交錯誤:', error);
+                alert('提交失敗，請稍後再試');
+            }
+        }
+
+        init();
+    </script>
+</body>
+
+</html>

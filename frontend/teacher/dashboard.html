@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>教師儀表板</title>
+    <link rel="stylesheet" href="../assets/css/global.css">
+
+</head>
+
+</head>
+
+<body>
+    <div class="layout-container">
+        <!-- 側邊欄 -->
+        <aside class="sidebar">
+            <div class="brand">
+                <i class="fas fa-chalkboard-teacher"></i>
+                <span>評量系統 (教師)</span>
+            </div>
+            <nav class="nav-menu">
+                <a href="dashboard.html" class="nav-item active"><i class="fas fa-home"></i><span>總覽</span></a>
+                <a href="questions.html" class="nav-item"><i class="fas fa-database"></i><span>題庫管理</span></a>
+                <a href="import.html" class="nav-item"><i class="fas fa-file-import"></i><span>匯入題目</span></a>
+                <a href="exams.html" class="nav-item"><i class="fas fa-file-alt"></i><span>測驗管理</span></a>
+                <a href="grades.html" class="nav-item"><i class="fas fa-chart-bar"></i><span>成績查詢</span></a>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="user-profile" style="cursor: pointer;" onclick="location.href='profile.html'">
+                    <div class="avatar" style="background-color: var(--secondary);">師</div>
+                    <div class="user-info">
+                        <h4 id="userInfo">載入中...</h4>
+                        <span style="font-size: 0.75rem;">點擊修改個人資料</span>
+                    </div>
+                </div>
+                <button onclick="logout()" class="btn btn-danger" style="width: 100%; justify-content: center;"><i
+                        class="fas fa-sign-out-alt"></i> 登出</button>
+            </div>
+        </aside>
+
+        <div class="main-content">
+            <div class="header">
+                <h1>教師儀表板</h1>
+            </div>
+
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <h3>題庫總數</h3>
+                    <div class="value" id="totalQuestions">-</div>
+                </div>
+
+                <div class="stat-card" style="border-left-color: var(--success-color);">
+                    <h3>測驗總數</h3>
+                    <div class="value" id="totalExams">-</div>
+                </div>
+
+                <div class="stat-card" style="border-left-color: var(--warning-color);">
+                    <h3>待評分</h3>
+                    <div class="value" id="pendingGrades">-</div>
+                </div>
+
+                <div class="stat-card" style="border-left-color: var(--info-color);">
+                    <h3>學生總數</h3>
+                    <div class="value" id="totalStudents">-</div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-header">快速開始</div>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px;">
+                    <button class="btn btn-primary" onclick="location.href='import.html'">📤 匯入題目</button>
+                    <button class="btn btn-success" onclick="location.href='exams.html'">➕ 建立測驗</button>
+                    <button class="btn btn-warning" onclick="location.href='grades.html'">📊 查看成績</button>
+                    <button class="btn btn-outline" onclick="location.href='profile.html'">⚙️ 個人設定</button>
+                </div>
+            </div>
+
+
+        </div>
+
+        <script src="../assets/js/api.js"></script>
+        <script>
+            // Check Auth
+            async function checkAuth() {
+                try {
+                    const response = await fetch('/backend/api/auth/session.php');
+                    const data = await response.json();
+
+                    if (!data.success || data.data.role !== 'TEACHER') {
+                        alert('請先登入教師帳號');
+                        window.location.href = '../index.html';
+                        return;
+                    }
+
+                    document.getElementById('userInfo').textContent = data.data.username;
+                } catch (error) {
+                    console.error('Auth check failed:', error);
+                    window.location.href = '../index.html';
+                }
+            }
+
+            function logout() {
+                if (confirm('確定要登出嗎？')) {
+                    fetch('/backend/api/auth/logout.php', { method: 'POST' })
+                        .then(() => {
+                            window.location.href = '../index.html';
+                        });
+                }
+            }
+
+            // 載入統計資料
+            async function loadStats() {
+                try {
+                    const res = await apiGet('/teachers/stats.php');
+                    if (res.success) {
+                        document.getElementById('totalQuestions').textContent = res.data.total_questions;
+                        document.getElementById('totalExams').textContent = res.data.total_exams;
+                        document.getElementById('pendingGrades').textContent = res.data.pending_grades;
+                        document.getElementById('totalStudents').textContent = res.data.total_students;
+                    }
+                } catch (error) {
+                    console.error('Load stats failed:', error);
+                }
+            }
+
+            // 頁面載入時檢查登入狀態
+            checkAuth();
+            loadStats();
+        </script>
+</body>
+
+</html>

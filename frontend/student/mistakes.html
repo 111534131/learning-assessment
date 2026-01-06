@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>錯題本 | 學生端</title>
+    <link rel="stylesheet" href="../assets/css/global.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .mode-switch {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: #F3F4F6;
+            padding: 5px 10px;
+            border-radius: 999px;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        .mode-switch.active {
+            background: #DBEAFE;
+            color: var(--primary);
+        }
+
+        .switch-toggle {
+            position: relative;
+            width: 44px;
+            height: 24px;
+            background: #D1D5DB;
+            border-radius: 999px;
+            transition: 0.3s;
+        }
+
+        .switch-toggle::after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            width: 20px;
+            height: 20px;
+            background: white;
+            border-radius: 50%;
+            transition: 0.3s;
+        }
+
+        .mode-active .switch-toggle {
+            background: var(--primary);
+        }
+
+        .mode-active .switch-toggle::after {
+            left: 22px;
+        }
+
+        .question-card {
+            background: white;
+            border: 1px solid #E5E7EB;
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 2rem;
+            transition: all 0.2s;
+        }
+
+        .question-card:hover {
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+        }
+
+        .option-item {
+            padding: 10px;
+            border: 1px solid #E5E7EB;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .option-item:hover {
+            background-color: #F9FAFB;
+        }
+
+        .option-item.selected {
+            border-color: var(--primary);
+            background-color: #EEF2FF;
+        }
+
+        .practice-feedback {
+            margin-top: 1rem;
+            padding: 1rem;
+            border-radius: 8px;
+            display: none;
+        }
+
+        .practice-feedback.correct {
+            display: block;
+            background-color: #D1FAE5;
+            color: #065F46;
+            border: 1px solid #A7F3D0;
+        }
+
+        .practice-feedback.incorrect {
+            display: block;
+            background-color: #FEE2E2;
+            color: #991B1B;
+            border: 1px solid #FECACA;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="layout-container">
+        <aside class="sidebar">
+            <div class="brand">
+                <i class="fas fa-graduation-cap"></i>
+                <span>評量系統</span>
+            </div>
+            <nav class="nav-menu">
+                <a href="dashboard.html" class="nav-item"><i class="fas fa-home"></i><span>總覽</span></a>
+                <a href="exams.html" class="nav-item"><i class="fas fa-pen-to-square"></i><span>我的測驗</span></a>
+                <a href="grades.html" class="nav-item"><i class="fas fa-chart-line"></i><span>成績查詢</span></a>
+                <a href="mistakes.html" class="nav-item active"><i class="fas fa-book-open"></i><span>錯題本</span></a>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="user-profile">
+                    <div class="avatar" id="userAvatar">學</div>
+                    <div class="user-info">
+                        <h4 id="userName">載入中...</h4>
+                        <span id="userId">Student</span>
+                    </div>
+                </div>
+                <button onclick="logout()" class="btn btn-danger" style="width: 100%; justify-content: center;"><i
+                        class="fas fa-sign-out-alt"></i> 登出</button>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <div class="page-header">
+                <div class="page-title">
+                    <h1>📖 錯題本</h1>
+                    <p>複習錯題，鞏固學習成效</p>
+                </div>
+                <!-- 模式切換 -->
+                <div class="mode-switch" onclick="toggleMode()" id="modeSwitch">
+                    <span>複習模式</span>
+                    <div class="switch-toggle"></div>
+                    <span>練習模式</span>
+                </div>
+            </div>
+
+            <div class="content-card">
+                <div class="card-header" style="justify-content: space-between;">
+                    <h3 class="card-title">待複習題目</h3>
+                    <span id="questionCount" class="badge badge-secondary">0 題</span>
+                </div>
+
+                <div id="questionsContainer" class="questions-list">
+                    <div style="text-align: center; padding: 3rem; color: #9CA3AF;">
+                        <i class="fas fa-spinner fa-spin fa-2x" style="color: var(--primary);"></i>
+                        <p style="margin-top: 1rem;">載入錯題中...</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="../assets/js/api.js"></script>
+    <script>
+        let allMistakes = [];
+        let isPracticeMode = false;
+
+        async function checkAuth() {
+            try {
+                const response = await fetch('/backend/api/auth/session.php');
+                const data = await response.json();
+                if (!data.success || data.data.role !== 'STUDENT') location.href = '../index.html';
+                document.getElementById('userName').textContent = data.data.username;
+                document.getElementById('userId').textContent = data.data.user_id;
+                document.getElementById('userAvatar').textContent = data.data.username.charAt(0);
+
+                loadMistakes();
+            } catch { location.href = '../index.html'; }
+        }
+
+        async function loadMistakes() {
+            try {
+                const res = await apiGet('/mistakes/mistakes_api.php');
+                const container = document.getElementById('questionsContainer');
+
+                if (!res.success || res.data.length === 0) {
+                    container.innerHTML = '<div style="text-align: center; padding: 3rem; color: #9CA3AF;">太棒了！目前沒有錯題記錄。</div>';
+                    document.getElementById('questionCount').textContent = '0 題';
+                    return;
+                }
+
+                allMistakes = res.data;
+                document.getElementById('questionCount').textContent = `${allMistakes.length} 題`;
+                renderMistakes();
+            } catch (e) {
+                console.error(e);
+                document.getElementById('questionsContainer').innerHTML = '<div style="text-align: center; color: red;">載入失敗</div>';
+            }
+        }
+
+        function toggleMode() {
+            isPracticeMode = !isPracticeMode;
+            const switchEl = document.getElementById('modeSwitch');
+            if (isPracticeMode) {
+                switchEl.classList.add('mode-active');
+            } else {
+                switchEl.classList.remove('mode-active');
+            }
+            renderMistakes();
+        }
+
+        function renderMistakes() {
+            const container = document.getElementById('questionsContainer');
+
+            if (allMistakes.length === 0) {
+                container.innerHTML = '<div style="text-align: center; padding: 3rem; color: #9CA3AF;">查無錯題</div>';
+                return;
+            }
+
+            container.innerHTML = allMistakes.map((m, index) => {
+                const typeMap = {
+                    'SINGLE_CHOICE': { badge: 'badge-warning', text: '單選題' },
+                    'MULTIPLE_CHOICE': { badge: 'badge-primary', text: '多選題' },
+                    'TRUE_FALSE': { badge: 'badge-info', text: '是非題' }
+                };
+                const type = typeMap[m.QuestionType] || { badge: 'badge-secondary', text: '未知' };
+
+                // Review Mode Content
+                let reviewContent = '';
+                if (!isPracticeMode) {
+                    let userAnswerText = formatAnswerDisplay(m.QuestionType, m.UserAnswer, m.Options);
+                    let correctAnswerText = formatAnswerDisplay(m.QuestionType, m.CorrectAnswer, m.Options);
+
+                    reviewContent = `
+                        <div style="background: #F9FAFB; padding: 1rem; border-radius: 6px; margin-bottom: 1rem;">
+                            <div style="color: #EF4444; margin-bottom: 0.5rem;"><i class="fas fa-times-circle"></i> 您的答案：${userAnswerText}</div>
+                            <div style="color: #10B981;"><i class="fas fa-check-circle"></i> 正確答案：${correctAnswerText}</div>
+                        </div>
+                        <div style="text-align: right;">
+                            <button class="btn btn-outline btn-sm" onclick="hideMistake(${m.QuestionID})">
+                                <i class="fas fa-check"></i> 我已學會（移除）
+                            </button>
+                        </div>
+                    `;
+                }
+
+                // Practice Mode Content
+                let practiceContent = '';
+                if (isPracticeMode) {
+                    let inputHtml = generatePracticeInputs(m, index);
+                    practiceContent = `
+                        <form id="form-${index}" onsubmit="checkPracticeAnswer(event, ${index}, '${m.QuestionType}')">
+                            <div class="practice-options" style="margin-top: 1rem;">
+                                ${inputHtml}
+                            </div>
+                            <div style="margin-top: 1rem; display: flex; justify-content: space-between; align-items: center;">
+                                <button type="submit" class="btn btn-primary btn-sm">檢查答案</button>
+                                <div id="feedback-${index}" class="practice-feedback"></div>
+                            </div>
+                        </form>
+                    `;
+                }
+
+                return `
+                    <div class="question-card" id="card-${m.QuestionID}">
+                        <div style="display: flex; justify-content: space-between; margin-bottom: 1rem;">
+                            <span class="${type.badge}" style="padding: 4px 8px; border-radius: 4px; font-size: 12px;">${type.text}</span>
+                            <span style="color: #9CA3AF; font-size: 12px;">來自測驗：${m.ExamTitle}</span>
+                        </div>
+                        <p style="font-weight: 500; margin-bottom: 1rem; font-size: 1.1rem;">${m.Content}</p>
+                        ${isPracticeMode ? practiceContent : reviewContent}
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function generatePracticeInputs(question, index) {
+            if (question.QuestionType === 'TRUE_FALSE') {
+                return `
+                    <label class="option-item">
+                        <input type="radio" name="q${index}" value="True"> 正確
+                    </label>
+                    <label class="option-item">
+                        <input type="radio" name="q${index}" value="False"> 錯誤
+                    </label>
+                `;
+            } else if (question.QuestionType === 'SINGLE_CHOICE') {
+                return question.Options.map((opt, i) => `
+                    <label class="option-item">
+                        <input type="radio" name="q${index}" value="${i}"> ${opt}
+                    </label>
+                `).join('');
+            } else if (question.QuestionType === 'MULTIPLE_CHOICE') {
+                return question.Options.map((opt, i) => `
+                    <label class="option-item">
+                        <input type="checkbox" name="q${index}" value="${i}"> ${opt}
+                    </label>
+                `).join('');
+            }
+        }
+
+        function checkPracticeAnswer(e, index, type) {
+            e.preventDefault();
+            const form = e.target;
+            const question = allMistakes[index];
+            let userAns;
+
+            // Get user answer
+            if (type === 'MULTIPLE_CHOICE') {
+                const checked = form.querySelectorAll(`input[name="q${index}"]:checked`);
+                userAns = Array.from(checked).map(cb => parseInt(cb.value)).sort();
+            } else if (type === 'SINGLE_CHOICE') {
+                const selected = form.querySelector(`input[name="q${index}"]:checked`);
+                userAns = selected ? parseInt(selected.value) : null;
+            } else if (type === 'TRUE_FALSE') {
+                const selected = form.querySelector(`input[name="q${index}"]:checked`);
+                userAns = selected ? selected.value : null;
+            }
+
+            // Check correctness
+            let isCorrect = false;
+            let correctAns = question.CorrectAnswer; // Already decoded in loadMistakes
+
+            if (type === 'TRUE_FALSE' || type === 'SINGLE_CHOICE') {
+                // strict comparison depending on type
+                if (type === 'SINGLE_CHOICE') correctAns = parseInt(correctAns);
+                isCorrect = (userAns === correctAns);
+            } else {
+                // Array compare
+                if (Array.isArray(userAns) && Array.isArray(correctAns)) {
+                    isCorrect = JSON.stringify(userAns.sort()) === JSON.stringify(correctAns.sort());
+                }
+            }
+
+            const feedbackEl = document.getElementById(`feedback-${index}`);
+            if (isCorrect) {
+                feedbackEl.className = 'practice-feedback correct';
+                feedbackEl.innerHTML = `
+                    <strong><i class="fas fa-check"></i> 答對了！</strong>
+                    <button class="btn btn-outline btn-sm" style="margin-left: 10px; background: white;" onclick="hideMistake(${question.QuestionID})">
+                        標記為已學會並移除
+                    </button>
+                `;
+            } else {
+                feedbackEl.className = 'practice-feedback incorrect';
+                feedbackEl.innerHTML = `<strong><i class="fas fa-times"></i> 答案錯誤，請再試一次。</strong>`;
+            }
+        }
+
+        async function hideMistake(questionId) {
+            if (!confirm('確定已學會此題？移除後將不再顯示於錯題本。')) return;
+
+            try {
+                const res = await apiPost('/mistakes/hide_mistake.php', { question_id: questionId });
+                if (res.success) {
+                    // Remove locally with animation
+                    const card = document.getElementById(`card-${questionId}`);
+                    card.style.opacity = '0';
+                    setTimeout(() => {
+                        allMistakes = allMistakes.filter(m => m.QuestionID != questionId);
+                        document.getElementById('questionCount').textContent = `${allMistakes.length} 題`;
+                        renderMistakes();
+                    }, 300);
+                } else {
+                    alert(res.message);
+                }
+            } catch (e) {
+                alert('操作失敗');
+            }
+        }
+
+        function formatAnswerDisplay(type, answer, options) {
+            if (type === 'TRUE_FALSE') {
+                return (answer === 'True' || answer === '1' || answer === 1 || answer === true) ? '正確' : '錯誤';
+            } else if (type === 'MULTIPLE_CHOICE' && Array.isArray(answer)) {
+                return answer.map(idx => options[idx] || idx).join(', '); // Note: options in DB likely 0-indexed array, but answers might be 1-based indices check logic
+            } else if (type === 'SINGLE_CHOICE') {
+                return options[answer] || answer; // Note: Check 0/1 index logic
+            }
+            return answer;
+        }
+
+        function logout() {
+            fetch('/backend/api/auth/logout.php', { method: 'POST' }).then(() => location.href = '../index.html');
+        }
+        checkAuth();
+    </script>
+</body>
+
+</html>

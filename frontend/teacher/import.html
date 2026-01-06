@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>題目匯入 | 教師端</title>
+    <link rel="stylesheet" href="../assets/css/global.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .upload-area {
+            border: 2px dashed #CBD5E1;
+            border-radius: var(--radius-lg);
+            padding: 3rem;
+            text-align: center;
+            background-color: #F8FAFC;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+
+        .upload-area:hover,
+        .upload-area.dragover {
+            border-color: var(--primary);
+            background-color: #EEF2FF;
+        }
+
+        .upload-icon {
+            font-size: 3rem;
+            color: #9CA3AF;
+            margin-bottom: 1rem;
+        }
+
+        .upload-hint {
+            color: #6B7280;
+            margin-bottom: 1.5rem;
+        }
+
+        .file-list {
+            margin-top: 2rem;
+        }
+
+        .file-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: white;
+            padding: 1rem;
+            border-radius: var(--radius-md);
+            border: 1px solid #E5E7EB;
+            margin-bottom: 1rem;
+        }
+
+        .steps {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 2rem;
+            position: relative;
+        }
+
+        .step-item {
+            flex: 1;
+            text-align: center;
+            position: relative;
+            z-index: 2;
+        }
+
+        .step-circle {
+            width: 32px;
+            height: 32px;
+            background: #E5E7EB;
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 0.5rem;
+            font-weight: bold;
+        }
+
+        .step-item.active .step-circle {
+            background: var(--primary);
+        }
+
+        .step-line {
+            position: absolute;
+            top: 16px;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: #E5E7EB;
+            z-index: 1;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="layout-container">
+        <aside class="sidebar">
+            <div class="brand">
+                <i class="fas fa-chalkboard-teacher"></i>
+                <span>評量系統 (教師)</span>
+            </div>
+            <nav class="nav-menu">
+                <a href="dashboard.html" class="nav-item"><i class="fas fa-home"></i><span>總覽</span></a>
+                <a href="questions.html" class="nav-item"><i class="fas fa-database"></i><span>題庫管理</span></a>
+                <a href="import.html" class="nav-item active"><i class="fas fa-file-import"></i><span>匯入題目</span></a>
+                <a href="exams.html" class="nav-item"><i class="fas fa-file-alt"></i><span>測驗管理</span></a>
+                <a href="grades.html" class="nav-item"><i class="fas fa-chart-bar"></i><span>成績查詢</span></a>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="user-profile" style="cursor: pointer;" onclick="location.href='profile.html'">
+                    <div class="avatar" style="background-color: var(--secondary);">師</div>
+                    <div class="user-info">
+                        <h4 id="userName">Teacher</h4>
+                        <span style="font-size: 0.75rem;">點擊修改個人資料</span>
+                    </div>
+                </div>
+                <button onclick="logout()" class="btn btn-danger" style="width: 100%; justify-content: center;"><i
+                        class="fas fa-sign-out-alt"></i> 登出</button>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <div class="page-header">
+                <div class="page-title">
+                    <h1>📥 題目匯入</h1>
+                    <p>支援 CSV, Excel, Word 格式匯入，大量建立題庫更輕鬆</p>
+                </div>
+            </div>
+
+            <div class="content-card">
+                <div class="steps">
+                    <div class="step-line"></div>
+                    <div class="step-item active">
+                        <div class="step-circle">1</div>
+                        <div>上傳檔案</div>
+                    </div>
+                    <div class="step-item">
+                        <div class="step-circle">2</div>
+                        <div>預覽確認</div>
+                    </div>
+                    <div class="step-item">
+                        <div class="step-circle">3</div>
+                        <div>執行匯入</div>
+                    </div>
+                </div>
+
+                <div id="step1-content">
+                    <div class="upload-area" id="dropZone">
+                        <i class="fas fa-cloud-upload-alt upload-icon"></i>
+                        <h3>拖曳 CSV, Excel, Word 檔案至此或點擊選取</h3>
+                        <p class="upload-hint">支援 .csv, .xlsx, .docx 格式</p>
+                        <input type="file" id="fileInput" hidden accept=".csv,.xlsx,.xls,.docx,.doc">
+                        <button class="btn btn-primary"
+                            onclick="document.getElementById('fileInput').click()">選擇檔案</button>
+                        <button class="btn btn-outline" style="margin-left: 10px;" onclick="downloadTemplate()"> <i
+                                class="fas fa-download"></i> 下載 CSV 範本</button>
+                    </div>
+
+                    <div id="previewArea" style="display: none; margin-top: 2rem;">
+                        <!-- 預覽內容將在此顯示 -->
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="../assets/js/api.js"></script>
+    <script>
+        checkAuth('TEACHER');
+
+        const dropZone = document.getElementById('dropZone');
+        const fileInput = document.getElementById('fileInput');
+
+        dropZone.addEventListener('click', (e) => {
+            if (e.target !== fileInput && e.target.tagName !== 'BUTTON') fileInput.click();
+        });
+
+        dropZone.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            dropZone.classList.add('dragover');
+        });
+
+        dropZone.addEventListener('dragleave', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+        });
+
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('dragover');
+            handleFiles(e.dataTransfer.files);
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            handleFiles(e.target.files);
+        });
+
+        function handleFiles(files) {
+            if (files.length > 0) {
+                const file = files[0];
+                uploadFile(file);
+            }
+        }
+
+        async function uploadFile(file) {
+            const formData = new FormData();
+            formData.append('file', file);
+
+            dropZone.innerHTML = '<i class="fas fa-spinner fa-spin upload-icon"></i><h3>正在解析檔案...</h3>';
+
+            try {
+                // 這裡呼叫後端 API
+                const response = await fetch('/backend/api/questions/import_preview.php', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const text = await response.text();
+                let result;
+
+                try {
+                    result = JSON.parse(text);
+                } catch (e) {
+                    console.error('JSON Parse Error:', text);
+                    alert('伺服器回應格式錯誤: ' + text.substring(0, 200));
+                    location.reload();
+                    return;
+                }
+
+                if (result.success) {
+                    showPreview(result.data);
+                } else {
+                    alert('解析失敗: ' + result.message);
+                    location.reload();
+                }
+            } catch (error) {
+                console.error(error);
+                alert('上傳發生錯誤: ' + error.message);
+                location.reload();
+            }
+        }
+
+        function showPreview(data) {
+            window.importedData = data;
+            const container = document.getElementById('step1-content');
+            let html = `
+                <div style="margin-bottom: 1rem;">
+                    <h3>解析結果：共 ${data.length} 題</h3>
+                    <div style="display:flex; gap:10px; margin-top:10px; align-items:center;">
+                        <input type="text" id="importCategory" class="form-input" placeholder="輸入自訂分類 (例如: 第一章, 期中考...)" style="flex:1;">
+                        <button class="btn btn-success" onclick='confirmImport()'>確認匯入</button>
+                    </div>
+                </div>
+                <div style="max-height: 500px; overflow-y: auto; border: 1px solid #E5E7EB; border-radius: 8px;">
+                    <table class="table" style="width:100%;">
+                        <thead style="position: sticky; top: 0; background: white;">
+                            <tr>
+                                <th style="padding:10px;">題型</th>
+                                <th style="padding:10px;">題目</th>
+                                <th style="padding:10px;">選項/答案</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+             `;
+
+            data.forEach(q => {
+                html += `
+                    <tr>
+                        <td style="padding:10px;">${q.type}</td>
+                        <td style="padding:10px;">${q.content}</td>
+                        <td style="padding:10px; font-size: 0.85rem;">
+                            ${q.options ? '選項: ' + JSON.stringify(q.options) : ''} <br>
+                            <span style="color: green;">答案: ${JSON.stringify(q.answer)}</span>
+                        </td>
+                    </tr>
+                 `;
+            });
+
+            html += `</tbody></table></div>`;
+
+            // 重置上傳區，替換為預覽
+            container.innerHTML = html;
+
+            // 更新步驟條
+            document.querySelectorAll('.step-item')[1].classList.add('active');
+        }
+
+        async function confirmImport(questions) {
+            // Support both old call style and new style
+            const data = questions || window.importedData;
+            if (!data) {
+                alert('沒有資料可匯入');
+                return;
+            }
+
+            if (!confirm('確定要匯入這些題目嗎？')) return;
+
+            const categoryInput = document.getElementById('importCategory');
+            const category = categoryInput ? categoryInput.value.trim() : 'Imported';
+
+            // UI Loading state
+            const btn = document.querySelector('.btn-success');
+            if (btn) {
+                btn.disabled = true;
+                btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> 處理中...';
+            }
+
+            try {
+                const res = await apiPost('/questions/import_confirm.php', {
+                    questions: data,
+                    category: category || 'Imported'
+                });
+
+                if (res.success) {
+                    alert(`成功匯入 ${res.data.imported_count} 題！`);
+                    location.href = 'questions.html';
+                } else {
+                    alert('匯入失敗: ' + res.message);
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.innerHTML = '確認匯入';
+                    }
+                }
+            } catch (e) {
+                console.error(e);
+                alert('系統錯誤');
+                if (btn) {
+                    btn.disabled = false;
+                    btn.innerHTML = '確認匯入';
+                }
+            }
+        }
+
+        function downloadTemplate() {
+            const csvContent = "type,content,points,option_1,option_2,option_3,option_4,answer\nSINGLE_CHOICE,測試題目?,10,選項A,選項B,選項C,選項D,1\nTRUE_FALSE,地球是圓的?,5,,,True";
+            const blob = new Blob(["\ufeff" + csvContent], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            const url = URL.createObjectURL(blob);
+            link.setAttribute("href", url);
+            link.setAttribute("download", "題目匯入範本.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function checkAuth(role) {
+            apiGet('/auth/session.php').then(res => {
+                if (!res.success || res.data.role !== role) location.href = '../index.html';
+                document.getElementById('userName').textContent = res.data.username;
+            });
+        }
+
+        function logout() {
+            apiPost('/auth/logout.php').then(() => location.href = '../index.html');
+        }
+    </script>
+</body>
+
+</html>

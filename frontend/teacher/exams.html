@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>測驗管理 | 教師端</title>
+    <link rel="stylesheet" href="../assets/css/global.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .exam-item {
+            background: white;
+            border-radius: var(--radius-md);
+            border: 1px solid #E5E7EB;
+            margin-bottom: 1rem;
+            padding: 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .exam-info h3 {
+            font-size: 1.1rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .exam-meta {
+            color: #6B7280;
+            font-size: 0.875rem;
+            display: flex;
+            gap: 1.5rem;
+        }
+
+        .exam-meta span {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .status-badge {
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+
+        .status-published {
+            background-color: #ECFDF5;
+            color: #059669;
+        }
+
+        .status-draft {
+            background-color: #F3F4F6;
+            color: #4B5563;
+        }
+
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 2.5rem;
+            border-radius: 16px;
+            width: 95%;
+            max-width: 900px;
+            /* 寬一點 */
+            max-height: 90vh;
+            overflow-y: auto;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            animation: modalSlideIn 0.3s ease-out;
+        }
+
+        @keyframes modalSlideIn {
+            from {
+                transform: translateY(20px);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .form-group label {
+            font-weight: 600;
+            color: #374151;
+            margin-bottom: 0.5rem;
+            display: block;
+        }
+
+        .form-input {
+            border: 2px solid #E5E7EB;
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            transition: all 0.2s;
+            font-size: 1rem;
+            width: 100%;
+            /* Ensure full width */
+            box-sizing: border-box;
+            /* Fix padding issue */
+        }
+
+        .form-input:focus {
+            border-color: var(--primary-color);
+            box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+            outline: none;
+        }
+
+        /* Question Selection */
+        .question-select-list {
+            max-height: 400px;
+            overflow-y: auto;
+            border: 2px solid #E5E7EB;
+            border-radius: 12px;
+            margin-top: 1rem;
+            background: #F9FAFB;
+        }
+
+        .question-option {
+            padding: 1rem;
+            border-bottom: 1px solid #E5E7EB;
+            display: flex;
+            gap: 1rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            background: white;
+            align-items: center;
+        }
+
+        .question-option:last-child {
+            border-bottom: none;
+        }
+
+        .question-option:hover {
+            background: #F3F4F6;
+        }
+
+        /* 隱藏原生 checkbox，改用自定義樣式 */
+        .question-option input[type="checkbox"] {
+            width: 1.25rem;
+            height: 1.25rem;
+            border-radius: 4px;
+            border: 2px solid #D1D5DB;
+            cursor: pointer;
+            accent-color: var(--primary-color);
+        }
+
+        /* 選中狀態高亮 */
+        .question-option:has(input:checked) {
+            background: #EEF2FF;
+            /* primary color light */
+            border-left: 4px solid var(--primary-color);
+        }
+
+        .question-option:hover {
+            background-color: #F9FAFB;
+        }
+
+        .question-option input {
+            margin-top: 4px;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="layout-container">
+        <aside class="sidebar">
+            <div class="brand">
+                <i class="fas fa-chalkboard-teacher"></i>
+                <span>評量系統 (教師)</span>
+            </div>
+            <nav class="nav-menu">
+                <a href="dashboard.html" class="nav-item"><i class="fas fa-home"></i><span>總覽</span></a>
+                <a href="questions.html" class="nav-item"><i class="fas fa-database"></i><span>題庫管理</span></a>
+                <a href="import.html" class="nav-item"><i class="fas fa-file-import"></i><span>匯入題目</span></a>
+                <a href="exams.html" class="nav-item active"><i class="fas fa-file-alt"></i><span>測驗管理</span></a>
+                <a href="grades.html" class="nav-item"><i class="fas fa-chart-bar"></i><span>成績查詢</span></a>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="user-profile" style="cursor: pointer;" onclick="location.href='profile.html'">
+                    <div class="avatar" style="background-color: var(--secondary);">師</div>
+                    <div class="user-info">
+                        <h4 id="userName">Teacher</h4>
+                        <span style="font-size: 0.75rem;">點擊修改個人資料</span>
+                    </div>
+                </div>
+                <button onclick="logout()" class="btn btn-danger" style="width: 100%; justify-content: center;"><i
+                        class="fas fa-sign-out-alt"></i> 登出</button>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <div class="page-header">
+                <div class="page-title">
+                    <h1>📝 測驗管理</h1>
+                    <p>建立試卷、選擇題目並發布給學生</p>
+                </div>
+                <div class="header-actions">
+                    <button class="btn btn-primary" onclick="openModal()"><i class="fas fa-plus"></i> 建立新測驗</button>
+                </div>
+            </div>
+
+            <div id="examList">
+                <div style="text-align: center; padding: 2rem; color: #9CA3AF;">載入中...</div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 建立測驗 Modal -->
+    <div id="examModal" class="modal">
+        <div class="modal-content">
+            <h2 style="margin-bottom: 1.5rem; font-size: 1.5rem; color: #111827;" id="modalTitle">建立新測驗</h2>
+            <form id="examForm" onsubmit="handleCreateExam(event)">
+                <!-- 標題 -->
+                <div class="form-group" style="margin-bottom: 1.5rem;">
+                    <label>測驗標題</label>
+                    <input type="text" name="title" class="form-input" placeholder="例如：期中程式設計測驗" required>
+                </div>
+
+                <!-- 雙欄佈局：時長與次數 -->
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>考試時長 (分鐘)</label>
+                        <input type="number" name="duration" class="form-input" value="60" required>
+                    </div>
+                    <div class="form-group">
+                        <label>允許嘗試次數</label>
+                        <input type="number" name="attempt_limit" class="form-input" value="1" min="1" required>
+                    </div>
+                </div>
+
+                <!-- 雙欄佈局：時間 -->
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>開始時間 (選填)</label>
+                        <input type="datetime-local" name="start_time" class="form-input">
+                    </div>
+                    <div class="form-group">
+                        <label>結束時間 (選填)</label>
+                        <input type="datetime-local" name="end_time" class="form-input">
+                    </div>
+                </div>
+
+                <!-- 題目選擇區 -->
+                <div style="margin-top: 2rem;">
+                    <label style="font-weight: 600; color: #374151; margin-bottom: 0.5rem; display: block;">選擇題目
+                        (從題庫)</label>
+                    <div style="display: flex; gap: 0.5rem; margin-bottom: 0.5rem;">
+                        <input type="text" id="qSearch" class="form-input" placeholder="搜尋題目..."
+                            oninput="renderQuestionSelect()" style="flex: 1;">
+                        <select id="categoryFilter" class="form-input" onchange="renderQuestionSelect()"
+                            style="width: auto;">
+                            <option value="">所有分類</option>
+                        </select>
+                    </div>
+
+                    <div
+                        style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                        <div style="display: flex; gap: 1rem;">
+                            <label
+                                style="display: flex; align-items: center; gap: 0.25rem; font-size: 0.9rem; cursor: pointer;">
+                                <input type="checkbox" id="selectAll" onchange="toggleSelectAll()"> 全選此分類/搜尋結果
+                            </label>
+
+                            <label
+                                style="display: flex; align-items: center; gap: 0.25rem; font-size: 0.9rem; cursor: pointer; color: var(--primary);">
+                                <input type="checkbox" name="is_random_order" value="1"> 隨機打亂題目順序
+                            </label>
+                        </div>
+                        <div style="font-size: 0.9rem; color: #6B7280;">已選: <span id="selectedCount"
+                                style="color: var(--primary); font-weight: bold;">0</span> 題</div>
+                    </div>
+
+                    <div class="question-select-list" id="questionSelectList">
+                        <div style="text-align: center; padding: 1rem;">載入題庫中...</div>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label style="display: flex; align-items: center; gap: 0.5rem; cursor: pointer;">
+                        <input type="checkbox" name="is_published" value="1">
+                        <span> 立即發布 (學生將可立即看到此測驗)</span>
+                    </label>
+                </div>
+
+                <div style="display: flex; justify-content: flex-end; gap: 1rem; margin-top: 2rem;">
+                    <button type="button" class="btn btn-outline" onclick="closeModal()">取消</button>
+                    <button type="submit" class="btn btn-primary" id="submitBtn">建立測驗</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script src="../assets/js/api.js"></script>
+    <script>
+        checkAuth('TEACHER');
+
+        // 全域變數存題庫
+        let allQuestions = [];
+        // 全域變數存當前編輯的測驗ID (null 代表新增模式)
+        let currentExamId = null;
+
+        async function editExam(id) {
+            try {
+                // Fetch exam details
+                const res = await apiGet(`/exams/exams.php?id=${id}`);
+                if (!res.success) {
+                    alert('無法讀取測驗資料');
+                    return;
+                }
+
+                const exam = res.data;
+                currentExamId = exam.ExamID;
+
+                // Load questions if not loaded
+                if (allQuestions.length === 0) {
+                    const qRes = await apiGet('/questions/questions.php');
+                    if (qRes.success) allQuestions = qRes.data;
+                }
+
+                // Populate Form
+                const form = document.getElementById('examForm');
+                form.querySelector('input[name="title"]').value = exam.Title;
+                form.querySelector('input[name="duration"]').value = exam.Duration;
+                form.querySelector('input[name="attempt_limit"]').value = exam.AttemptLimit;
+                form.querySelector('input[name="start_time"]').value = exam.StartTime ? exam.StartTime.replace(' ', 'T') : '';
+                form.querySelector('input[name="end_time"]').value = exam.EndTime ? exam.EndTime.replace(' ', 'T') : '';
+                form.querySelector('input[name="is_published"]').checked = exam.IsPublished == 1;
+                form.querySelector('input[name="is_random_order"]').checked = exam.IsRandomOrder == 1;
+
+                // Populate Selected Questions
+                window.selectedExamQuestions = new Set(exam.Questions.map(id => id.toString()));
+
+                // Update UI
+                populateCategories(); // Ensure categories are ready
+                renderQuestionSelect();
+
+                document.getElementById('modalTitle').textContent = '編輯測驗';
+                document.getElementById('submitBtn').textContent = '更新測驗';
+                document.getElementById('examModal').classList.add('active');
+
+            } catch (e) {
+                console.error(e);
+                alert('編輯失敗');
+            }
+        }
+
+        async function loadExams() {
+            const res = await apiGet('/exams/exams.php');
+            if (res.success) {
+                renderExams(res.data);
+            }
+        }
+
+        function renderExams(exams) {
+            const container = document.getElementById('examList');
+            if (exams.length === 0) {
+                container.innerHTML = '<p style="text-align: center; color: #9CA3AF;">尚無測驗</p>';
+                return;
+            }
+
+            container.innerHTML = exams.map(exam => `
+                <div class="exam-item">
+                    <div class="exam-info">
+                        <h3>
+                            ${exam.Title}
+                            <span class="status-badge ${exam.IsPublished == 1 ? 'status-published' : 'status-draft'}">
+                                ${exam.IsPublished == 1 ? '已發布' : '草稿'}
+                            </span>
+                        </h3>
+                        <div class="exam-meta">
+                            <span><i class="fas fa-clock"></i> ${exam.Duration} 分鐘</span>
+                            <span><i class="fas fa-list-ul"></i> ${exam.QuestionCount || 0} 題</span>
+                            <span><i class="fas fa-star"></i> ${exam.TotalPoints || 0} 分</span>
+                        </div>
+                    </div>
+                    <div style="display: flex; gap: 0.5rem;">
+                        <button class="btn btn-outline" style="font-size: 0.9rem;" onclick="editExam('${exam.ExamID}')">編輯</button>
+                        <button class="btn btn-danger" style="font-size: 0.9rem;" onclick="deleteExam('${exam.ExamID}', '${exam.Title}')">刪除</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        async function deleteExam(id, title) {
+            if (!confirm(`確定要刪除測驗「${title}」嗎？\n\n此操作無法復原！`)) {
+                return;
+            }
+
+            try {
+                const res = await fetch('/backend/api/exams/exams.php', {
+                    method: 'DELETE',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ id: id })
+                }).then(r => r.json());
+
+                if (res.success) {
+                    alert('測驗刪除成功！');
+                    loadExams();
+                } else {
+                    alert('刪除失敗: ' + (res.message || '未知錯誤'));
+                }
+            } catch (e) {
+                console.error(e);
+                alert('刪除失敗，請稍後再試');
+            }
+        }
+
+        async function openModal() {
+            currentExamId = null; // Reset to create mode
+            document.getElementById('examForm').reset();
+            document.getElementById('modalTitle').textContent = '建立新測驗';
+            document.getElementById('submitBtn').textContent = '建立測驗';
+            window.selectedExamQuestions = new Set();
+
+            // 設定日期最小值為當前時間
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = String(now.getMonth() + 1).padStart(2, '0');
+            const day = String(now.getDate()).padStart(2, '0');
+            const hours = String(now.getHours()).padStart(2, '0');
+            const minutes = String(now.getMinutes()).padStart(2, '0');
+            const minDateTime = `${year}-${month}-${day}T${hours}:${minutes}`;
+
+            document.querySelector('input[name="start_time"]').min = minDateTime;
+            document.querySelector('input[name="end_time"]').min = minDateTime;
+
+            document.getElementById('examModal').classList.add('active');
+
+            if (allQuestions.length === 0) {
+                const res = await apiGet('/questions/questions.php');
+                if (res.success) {
+                    allQuestions = res.data;
+                    populateCategories();
+                    renderQuestionSelect();
+                }
+            } else {
+                renderQuestionSelect();
+            }
+        }
+
+        function populateCategories() {
+            const categories = [...new Set(allQuestions.map(q => q.Category || 'Uncategorized'))];
+            const select = document.getElementById('categoryFilter');
+            // Keep first option (All)
+            select.innerHTML = '<option value="">所有分類</option>' +
+                categories.map(c => `<option value="${c}">${c}</option>`).join('');
+        }
+
+        function renderQuestionSelect() {
+            const list = document.getElementById('questionSelectList');
+            const search = document.getElementById('qSearch').value.toLowerCase();
+            const category = document.getElementById('categoryFilter').value;
+
+            // 這裡有個小問題：如果我勾選了題目，然後換分類，勾選狀態會不見嗎？
+            // 目前的 render 是重繪，所以會不見。
+            // 解決方案：用一個 Set 存 selected ID，每次 render 時檢查 check 狀態
+
+            // 我們需要一個全域 Set
+            if (!window.selectedExamQuestions) window.selectedExamQuestions = new Set();
+
+            const filtered = allQuestions.filter(q => {
+                const matchSearch = q.Content.toLowerCase().includes(search);
+                const matchCat = category === "" || q.Category === category;
+                return matchSearch && matchCat;
+            });
+
+            // 更新 Select All 按鈕狀態
+            // 檢查 filtered items 是否全都被選中了
+            const allSelected = filtered.length > 0 && filtered.every(q => window.selectedExamQuestions.has(q.QuestionID.toString()));
+            document.getElementById('selectAll').checked = allSelected;
+
+            list.innerHTML = filtered.map(q => `
+                <label class="question-option">
+                    <input type="checkbox" name="questions[]" value="${q.QuestionID}" 
+                        ${window.selectedExamQuestions.has(q.QuestionID.toString()) ? 'checked' : ''}
+                        onchange="toggleQuestion('${q.QuestionID}')">
+                    <div style="flex: 1;">
+                        <div style="display:flex; justify-content:space-between;">
+                            <div style="font-weight: 500; margin-bottom: 2px;">
+                                <span class="badge badge-primary" style="font-size: 10px; padding: 2px 4px;">${q.QuestionType}</span>
+                                <span class="badge badge-secondary" style="font-size: 10px; padding: 2px 4px;">${q.Category || '無分類'}</span>
+                                ${q.Content.substring(0, 50)}...
+                            </div>
+                            <div style="font-size: 0.8rem; color: #9CA3AF;">${q.Points}分</div>
+                        </div>
+                    </div>
+                </label>
+            `).join('');
+
+            updateCount();
+        }
+
+        function toggleQuestion(id) {
+            id = id.toString();
+            if (window.selectedExamQuestions.has(id)) {
+                window.selectedExamQuestions.delete(id);
+            } else {
+                window.selectedExamQuestions.add(id);
+            }
+            // 這裡不需要全頁重繪，只要檢查 Select All 狀態？
+            // 簡單點：更新一下 UI 計數即可
+            updateCount();
+
+            // 檢查 Select All 狀態 (Optional: 為了 UI 一致性)
+            const search = document.getElementById('qSearch').value.toLowerCase();
+            const category = document.getElementById('categoryFilter').value;
+            const filtered = allQuestions.filter(q => {
+                return (category === "" || q.Category === category) && q.Content.toLowerCase().includes(search);
+            });
+            const allSelected = filtered.length > 0 && filtered.every(q => window.selectedExamQuestions.has(q.QuestionID.toString()));
+            document.getElementById('selectAll').checked = allSelected;
+        }
+
+        function toggleSelectAll() {
+            const isChecked = document.getElementById('selectAll').checked;
+            const search = document.getElementById('qSearch').value.toLowerCase();
+            const category = document.getElementById('categoryFilter').value;
+
+            // 找出當前「可見」的題目
+            const filtered = allQuestions.filter(q => {
+                return (category === "" || q.Category === category) && q.Content.toLowerCase().includes(search);
+            });
+
+            filtered.forEach(q => {
+                if (isChecked) {
+                    window.selectedExamQuestions.add(q.QuestionID.toString());
+                } else {
+                    window.selectedExamQuestions.delete(q.QuestionID.toString());
+                }
+            });
+
+            renderQuestionSelect();
+        }
+
+        function updateCount() {
+            document.getElementById('selectedCount').textContent = window.selectedExamQuestions.size;
+        }
+
+        function closeModal() {
+            document.getElementById('examModal').classList.remove('active');
+        }
+
+        document.getElementById('qSearch').addEventListener('input', renderQuestionSelect);
+
+        document.getElementById('examForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const formData = new FormData(e.target);
+            const data = {
+                id: currentExamId,
+                title: formData.get('title'),
+                duration: formData.get('duration'),
+                attempt_limit: formData.get('attempt_limit'),
+                start_time: formData.get('start_time') || null,
+                end_time: formData.get('end_time') || null,
+                is_published: formData.get('is_published') ? true : false,
+                is_random_order: formData.get('is_random_order') ? true : false,
+                questions: Array.from(window.selectedExamQuestions)
+            };
+
+            if (data.questions.length === 0) {
+                if (!confirm('未選擇任何題目，確定要' + (currentExamId ? '更新為' : '建立') + '空試卷嗎？')) return;
+            }
+
+            // 日期防呆驗證
+            if (data.start_time && data.end_time) {
+                const start = new Date(data.start_time);
+                const end = new Date(data.end_time);
+                if (end <= start) {
+                    alert('結束時間必須晚於開始時間！');
+                    return;
+                }
+            }
+
+            let res;
+            if (currentExamId) {
+                // UPDATE (PUT)
+                res = await fetch('/backend/api/exams/exams.php', {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                }).then(r => r.json());
+            } else {
+                // CREATE (POST)
+                res = await apiPost('/exams/exams.php', data);
+            }
+
+            if (res.success) {
+                alert(currentExamId ? '測驗更新成功！' : '測驗建立成功！');
+                closeModal();
+                loadExams();
+            } else {
+                alert((currentExamId ? '更新' : '建立') + '失敗: ' + (res.message || '未知錯誤'));
+            }
+        });
+
+        loadExams();
+
+        function checkAuth(role) {
+            apiGet('/auth/session.php').then(res => {
+                if (!res.success || res.data.role !== role) location.href = '../index.html';
+                document.getElementById('userName').textContent = res.data.username;
+            });
+        }
+
+        function logout() {
+            apiPost('/auth/logout.php').then(() => location.href = '../index.html');
+        }
+    </script>
+</body>
+
+</html>

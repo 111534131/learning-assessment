@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的測驗 | 學生端</title>
+    <link rel="stylesheet" href="../assets/css/global.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+
+<body>
+    <div class="layout-container">
+        <!-- 側邊導覽 (與 dashboard 相同) -->
+        <aside class="sidebar">
+            <div class="brand">
+                <i class="fas fa-graduation-cap"></i>
+                <span>評量系統</span>
+            </div>
+
+            <nav class="nav-menu">
+                <a href="dashboard.html" class="nav-item">
+                    <i class="fas fa-home"></i>
+                    <span>總覽</span>
+                </a>
+                <a href="exams.html" class="nav-item active">
+                    <i class="fas fa-pen-to-square"></i>
+                    <span>我的測驗</span>
+                </a>
+                <a href="grades.html" class="nav-item">
+                    <i class="fas fa-chart-line"></i>
+                    <span>成績查詢</span>
+                </a>
+                <a href="mistakes.html" class="nav-item">
+                    <i class="fas fa-book-open"></i>
+                    <span>錯題本</span>
+                </a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="user-profile">
+                    <div class="avatar" id="userAvatar">學</div>
+                    <div class="user-info">
+                        <h4 id="userName">載入中...</h4>
+                        <span id="userId">Student</span>
+                    </div>
+                </div>
+                <button onclick="logout()" class="btn btn-danger" style="width: 100%; justify-content: center;">
+                    <i class="fas fa-sign-out-alt"></i> 登出
+                </button>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <div class="page-header">
+                <div class="page-title">
+                    <h1>📝 我的測驗</h1>
+                    <p>查看並參與已發布的測驗</p>
+                </div>
+                <div class="header-actions">
+                    <div
+                        style="background: white; padding: 0.75rem 1.5rem; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); min-width: 280px;">
+                        <label
+                            style="display: block; font-size: 0.875rem; color: #6B7280; margin-bottom: 0.5rem; font-weight: 500;">
+                            <i class="fas fa-chalkboard-teacher" style="margin-right: 6px;"></i>選擇教師
+                        </label>
+                        <select id="teacherSelect" class="form-input" onchange="loadExams()"
+                            style="width: 100%; border: 2px solid #E5E7EB; border-radius: 8px; padding: 0.625rem; font-size: 1rem; transition: all 0.2s;">
+                            <option value="">載入教師列表中...</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="content-card">
+                <div class="card-header">
+                    <h3 class="card-title">測驗列表</h3>
+                </div>
+
+                <div id="examGrid" class="exam-grid">
+                    <div style="text-align: center; grid-column: 1/-1; padding: 2rem; color: #9CA3AF;">
+                        請先選擇教師以查看測驗
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="../assets/js/api.js"></script>
+    <script>
+        let allExams = [];
+
+        async function checkAuth() {
+            try {
+                const response = await fetch('/backend/api/auth/session.php');
+                const data = await response.json();
+                if (!data.success || data.data.role !== 'STUDENT') window.location.href = '../index.html';
+
+                document.getElementById('userName').textContent = data.data.username;
+                document.getElementById('userId').textContent = data.data.user_id;
+                document.getElementById('userAvatar').textContent = data.data.username.charAt(0);
+
+                // 載入教師列表
+                loadTeachers();
+
+            } catch { window.location.href = '../index.html'; }
+        }
+
+        async function loadTeachers() {
+            try {
+                const res = await fetch('/backend/api/auth/teachers.php'); // 更新為實際路徑
+                const data = await res.json();
+                const select = document.getElementById('teacherSelect');
+
+                if (data.success && data.data.length > 0) {
+                    select.innerHTML = '<option value="">請選擇教師...</option>' +
+                        data.data.map(t => `<option value="${t.UserID}">${t.Username}</option>`).join('');
+                } else {
+                    select.innerHTML = '<option value="">無可用教師</option>';
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        async function loadExams() {
+            const teacherId = document.getElementById('teacherSelect').value;
+            const grid = document.getElementById('examGrid');
+
+            if (!teacherId) {
+                grid.innerHTML = '<div style="text-align: center; grid-column: 1/-1; padding: 2rem; color: #9CA3AF;">請選擇教師以查看測驗</div>';
+                allExams = [];
+                return;
+            }
+
+            grid.innerHTML = '<div style="text-align: center; grid-column: 1/-1; padding: 2rem; color: #9CA3AF;"><i class="fas fa-spinner fa-spin"></i> 載入中...</div>';
+
+            try {
+                const response = await fetch(`/backend/api/exams/exams.php?creator_id=${teacherId}`);
+                const data = await response.json();
+
+                if (data.success) {
+                    allExams = data.data;
+                    renderExams(allExams);
+                } else {
+                    grid.innerHTML = '<div style="text-align: center; grid-column: 1/-1; padding: 2rem; color: #9CA3AF;">目前沒有可用的測驗</div>';
+                }
+            } catch (error) {
+                console.error('Load exams error:', error);
+                grid.innerHTML = '<div style="color: #EF4444; text-align: center; grid-column: 1/-1;">載入失敗，請稍後再試</div>';
+            }
+        }
+
+        function filterExams() {
+            // 移除搜尋功能
+        }
+
+        function renderExams(exams) {
+            const grid = document.getElementById('examGrid');
+            if (exams.length === 0) {
+                grid.innerHTML = '<div style="text-align: center; grid-column: 1/-1; padding: 2rem; color: #9CA3AF;">查無測驗</div>';
+                return;
+            }
+            grid.innerHTML = exams.map(exam => createExamCard(exam)).join('');
+        }
+
+        function createExamCard(exam) {
+            // 簡化狀態判斷 - 由後端統一檢查時間
+            // 前端僅顯示時間資訊，不做狀態判斷
+            const now = new Date();
+            const start = exam.StartTime ? new Date(exam.StartTime) : null;
+            const end = exam.EndTime ? new Date(exam.EndTime) : null;
+
+            let status = 'OPEN';
+            let statusText = '可作答';
+            let statusColor = '#059669';
+            let bg = '#ECFDF5';
+
+            // 只在前端做簡單判斷作為顯示參考
+            if (start && now < start) {
+                status = 'NOT_STARTED';
+                statusText = '尚未開始';
+                statusColor = '#D97706';
+                bg = '#FFFBEB';
+            } else if (end && now > end) {
+                status = 'ENDED';
+                statusText = '已結束';
+                statusColor = '#DC2626';
+                bg = '#FEF2F2';
+            }
+
+            const canStart = true; // 移除前端限制，讓後端統一檢查
+
+            // Format time range
+            let timeInfo = '';
+            if (start || end) {
+                const fmt = d => d ? d.toLocaleString('zh-TW', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '無限制';
+                timeInfo = `<div style="font-size: 0.8rem; color: #6B7280; margin-bottom: 0.5rem;"><i class="fas fa-calendar-alt"></i> ${fmt(start)} ~ ${fmt(end)}</div>`;
+            }
+
+            return `
+            <div class="stat-card" style="border: 1px solid #E5E7EB; box-shadow: none; position: relative; opacity: ${status === 'ENDED' ? 0.7 : 1}">
+                <div style="display: flex; justify-content: space-between; margin-bottom: 1rem;">
+                    <span class="badge" style="background: ${bg}; color: ${statusColor}; padding: 4px 8px; border-radius: 4px; font-size: 12px; font-weight: bold;">
+                        ${statusText}
+                    </span>
+                    <span style="color: #6B7280; font-size: 12px;">教師: ${exam.CreatorName || '未知'}</span>
+                </div>
+                <h3 style="font-size: 1.1rem; font-weight: 600; margin-bottom: 0.5rem;">${exam.Title}</h3>
+                
+                ${timeInfo}
+                
+                <p style="color: #6B7280; font-size: 0.875rem; margin-bottom: 1rem;">
+                    <i class="fas fa-clock"></i> 限時 ${exam.Duration} 分鐘
+                </p>
+                
+                <div style="display: flex; justify-content: space-between; font-size: 0.875rem; color: #6B7280; margin-bottom: 1.5rem;">
+                    <span><i class="fas fa-list-ul"></i> ${exam.QuestionCount || 0} 題</span>
+                    <span><i class="fas fa-star"></i> ${exam.TotalPoints || 0} 分</span>
+                </div>
+                
+                <button class="btn btn-primary" style="width: 100%; justify-content: center;" 
+                    onclick="startExam(${exam.ExamID})">
+                    ${exam.RandomCount > 0 ? '開始測驗 (隨機出題)' : '開始測驗'}
+                </button>
+            </div>
+            `;
+        }
+
+        function logout() {
+            fetch('/backend/api/auth/logout.php', { method: 'POST' }).then(() => location.href = '../index.html');
+        }
+
+        function startExam(id) {
+            window.location.href = `exam_take.html?id=${id}`;
+        }
+
+        checkAuth();
+    </script>
+
+    <style>
+        .exam-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 1.5rem;
+        }
+    </style>
+</body>
+
+</html>

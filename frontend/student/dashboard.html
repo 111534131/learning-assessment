@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>學生儀表板 | 數位學習評量系統</title>
+    <link rel="stylesheet" href="../assets/css/global.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+
+<body>
+    <div class="layout-container">
+        <!-- 側邊導覽 -->
+        <aside class="sidebar">
+            <div class="brand">
+                <i class="fas fa-graduation-cap"></i>
+                <span>評量系統</span>
+            </div>
+
+            <nav class="nav-menu">
+                <a href="dashboard.html" class="nav-item active">
+                    <i class="fas fa-home"></i>
+                    <span>總覽</span>
+                </a>
+                <a href="exams.html" class="nav-item">
+                    <i class="fas fa-pen-to-square"></i>
+                    <span>我的測驗</span>
+                </a>
+                <a href="grades.html" class="nav-item">
+                    <i class="fas fa-chart-line"></i>
+                    <span>成績查詢</span>
+                </a>
+                <a href="mistakes.html" class="nav-item">
+                    <i class="fas fa-book-open"></i>
+                    <span>錯題本</span>
+                    <span class="badge badge-warning" style="margin-left:auto; font-size:10px;">New</span>
+                </a>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="user-profile">
+                    <div class="avatar" id="userAvatar">學</div>
+                    <div class="user-info">
+                        <h4 id="userName">載入中...</h4>
+                        <span id="userId">Student</span>
+                    </div>
+                </div>
+                <button onclick="logout()" class="btn btn-danger" style="width: 100%; justify-content: center;">
+                    <i class="fas fa-sign-out-alt"></i> 登出
+                </button>
+            </div>
+        </aside>
+
+        <!-- 主內容 -->
+        <main class="main-content">
+            <div class="page-header">
+                <div class="page-title">
+                    <h1>歡迎回來，同學！👋</h1>
+                    <p>準備好開始今天的學習了嗎？</p>
+                </div>
+                <div class="header-actions">
+                    <span id="currentDate" style="color: var(--text-muted);">2026年1月6日</span>
+                </div>
+            </div>
+
+            <!-- 統計卡片 -->
+            <div class="stats-grid">
+                <div class="stat-card" style="--primary: #4F46E5;">
+                    <span class="stat-label">待完成測驗</span>
+                    <span class="stat-value" id="pendingCount">-</span>
+                    <i class="fas fa-clock"
+                        style="position: absolute; right: 20px; bottom: 20px; font-size: 3rem; opacity: 0.1; color: var(--primary);"></i>
+                </div>
+                <div class="stat-card" style="--primary: #10B981;">
+                    <span class="stat-label">已完成測驗</span>
+                    <span class="stat-value" id="completedCount">-</span>
+                    <i class="fas fa-check-circle"
+                        style="position: absolute; right: 20px; bottom: 20px; font-size: 3rem; opacity: 0.1; color: var(--primary);"></i>
+                </div>
+                <div class="stat-card" style="--primary: #F59E0B;">
+                    <span class="stat-label">平均成績</span>
+                    <span class="stat-value" id="avgScore">-</span>
+                    <i class="fas fa-star"
+                        style="position: absolute; right: 20px; bottom: 20px; font-size: 3rem; opacity: 0.1; color: var(--primary);"></i>
+                </div>
+            </div>
+
+            <!-- 即將到期的測驗 -->
+            <div class="content-card">
+                <div class="card-header">
+                    <h3 class="card-title">📝 即將到期的測驗</h3>
+                    <a href="exams.html" class="btn btn-outline" style="font-size: 0.8rem;">查看全部</a>
+                </div>
+
+                <div id="dashboardExams">
+                    <div style="text-align: center; padding: 1rem; color: #9CA3AF;">載入中...</div>
+                </div>
+            </div>
+
+            <!-- 最近成績表現 -->
+            <div class="content-card">
+                <div class="card-header">
+                    <h3 class="card-title">📈 最近成績表現</h3>
+                </div>
+                <div
+                    style="height: 300px; display: flex; align-items: center; justify-content: center; background: #F9FAFB; border-radius: 8px;">
+                    <p style="color: #9CA3AF;">尚無足夠數據顯示圖表</p>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="../assets/js/api.js"></script>
+    <script>
+        // 設定日期
+        const dateOptions = { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' };
+        document.getElementById('currentDate').textContent = new Date().toLocaleDateString('zh-TW', dateOptions);
+
+        async function checkAuth() {
+            try {
+                const response = await apiGet('/auth/session.php');
+                if (!response.success || response.data.role !== 'STUDENT') window.location.href = '../index.html';
+
+                document.getElementById('userName').textContent = response.data.username;
+                document.getElementById('userId').textContent = response.data.user_id;
+                document.getElementById('userAvatar').textContent = response.data.username.charAt(0);
+
+                loadDashboardData();
+            } catch { window.location.href = '../index.html'; }
+        }
+
+        async function loadDashboardData() {
+            try {
+                // 1. 載入統計資料
+                const statsRes = await apiGet('/students/stats.php');
+                if (statsRes.success) {
+                    document.getElementById('pendingCount').textContent = statsRes.data.pending_exams;
+                    document.getElementById('completedCount').textContent = statsRes.data.completed_exams;
+                    document.getElementById('avgScore').textContent = statsRes.data.average_score;
+                }
+
+                // 2. 載入測驗列表 (只拿前 3 筆)
+                const res = await apiGet('/exams/exams.php');
+                if (res.success && res.data.length > 0) {
+                    const html = res.data.slice(0, 3).map(exam => `
+                        <div style="display: flex; justify-content: space-between; align-items: center; padding: 1rem; border-bottom: 1px solid #E5E7EB;">
+                            <div>
+                                <h4 style="font-weight: 600; margin-bottom: 0.25rem;">${exam.Title}</h4>
+                                <span style="font-size: 0.8rem; color: #EF4444;"><i class="fas fa-clock"></i> 限時 ${exam.Duration} 分鐘</span>
+                            </div>
+                            <button onclick="window.location.href='exam_take.html?id=${exam.ExamID}'" class="btn btn-primary" style="padding: 0.5rem 1rem; font-size: 0.9rem;">
+                                開始測驗 <i class="fas fa-arrow-right"></i>
+                            </button>
+                        </div>
+                    `).join('');
+                    document.getElementById('dashboardExams').innerHTML = html;
+                } else {
+                    document.getElementById('dashboardExams').innerHTML = '<p style="text-align: center; padding: 1rem; color: #6B7280;">目前沒有進行中的測驗</p>';
+                }
+            } catch (error) {
+                console.error('Load dashboard data failed:', error);
+            }
+        }
+
+        function logout() {
+            if (confirm('確定要登出嗎？')) {
+                fetch('/backend/api/auth/logout.php', { method: 'POST' })
+                    .then(() => {
+                        window.location.href = '../index.html';
+                    });
+            }
+        }
+
+        checkAuth();
+    </script>
+</body>
+
+</html>

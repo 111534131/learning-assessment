@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>成績查詢 | 教師端</title>
+    <link rel="stylesheet" href="../assets/css/global.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .filter-section {
+            background: white;
+            padding: 1.5rem;
+            border-radius: var(--radius-md);
+            margin-bottom: 2rem;
+            box-shadow: var(--shadow-sm);
+        }
+
+        .student-list {
+            background: white;
+            border-radius: var(--radius-md);
+            overflow: hidden;
+        }
+
+        .status-needs-grading {
+            color: #F59E0B;
+            font-weight: bold;
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="layout-container">
+        <aside class="sidebar">
+            <div class="brand">
+                <i class="fas fa-chalkboard-teacher"></i>
+                <span>評量系統 (教師)</span>
+            </div>
+            <nav class="nav-menu">
+                <a href="dashboard.html" class="nav-item"><i class="fas fa-home"></i><span>總覽</span></a>
+                <a href="questions.html" class="nav-item"><i class="fas fa-database"></i><span>題庫管理</span></a>
+                <a href="import.html" class="nav-item"><i class="fas fa-file-import"></i><span>匯入題目</span></a>
+                <a href="exams.html" class="nav-item"><i class="fas fa-file-alt"></i><span>測驗管理</span></a>
+                <a href="grades.html" class="nav-item active"><i class="fas fa-chart-bar"></i><span>成績查詢</span></a>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="user-profile" style="cursor: pointer;" onclick="location.href='profile.html'">
+                    <div class="avatar" style="background-color: var(--secondary);">師</div>
+                    <div class="user-info">
+                        <h4 id="userName">Teacher</h4>
+                        <span style="font-size: 0.75rem;">點擊修改個人資料</span>
+                    </div>
+                </div>
+                <button onclick="logout()" class="btn btn-danger" style="width: 100%; justify-content: center;"><i
+                        class="fas fa-sign-out-alt"></i> 登出</button>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <div class="page-header">
+                <div class="page-title">
+                    <h1>📊 成績查詢與閱卷</h1>
+                    <p>查看學生成績，並針對簡答題進行人工評分</p>
+                </div>
+            </div>
+
+            <div class="filter-section">
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label>選擇測驗</label>
+                    <select id="examSelect" class="form-input" style="max-width: 400px;" onchange="loadGrades()">
+                        <option value="">載入中...</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="student-list">
+                <table class="table" style="width: 100%;">
+                    <thead>
+                        <tr>
+                            <th>學號</th>
+                            <th>姓名</th>
+                            <th>提交時間</th>
+                            <th>得分</th>
+                            <th>狀態</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="gradesTable">
+                        <tr>
+                            <td colspan="6" style="text-align: center; padding: 2rem; color: #9CA3AF;">請先選擇測驗</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <!-- 閱卷 Modal -->
+    <div id="gradingModal" class="modal">
+        <div class="modal-content" style="max-width: 800px;">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                <h2>人工閱卷</h2>
+                <button class="btn btn-outline" onclick="closeModal()">關閉</button>
+            </div>
+
+            <div id="gradingContent">
+                <!-- 題目與作答內容 -->
+            </div>
+
+            <div style="border-top: 1px solid #E5E7EB; padding-top: 1.5rem; margin-top: 1.5rem; text-align: right;">
+                <button class="btn btn-primary" onclick="submitGrading()">儲存評分</button>
+            </div>
+        </div>
+    </div>
+
+    <style>
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            width: 90%;
+            max-height: 90vh;
+            border-radius: var(--radius-lg);
+            padding: 2rem;
+            overflow-y: auto;
+        }
+    </style>
+
+    <script src="../assets/js/api.js"></script>
+    <script>
+        checkAuth('TEACHER');
+        let currentRecordId = null;
+
+        async function init() {
+            // 1. 載入測驗列表
+            const res = await apiGet('/exams/exams.php');
+            const select = document.getElementById('examSelect');
+            if (res.success && res.data.length > 0) {
+                select.innerHTML = res.data.map(e => `<option value="${e.ExamID}">${e.Title}</option>`).join('');
+                loadGrades(); // 載入第一個測驗的成績
+            } else {
+                select.innerHTML = '<option>尚無測驗</option>';
+            }
+        }
+
+        async function loadGrades() {
+            const examId = document.getElementById('examSelect').value;
+            if (!examId) return;
+
+            const res = await apiGet(`/exams/grading.php?exam_id=${examId}&list=true`);
+            const tbody = document.getElementById('gradesTable');
+
+            if (res.success && res.data.length > 0) {
+                tbody.innerHTML = res.data.map(row => `
+                    <tr>
+                        <td>${row.UserID}</td>
+                        <td>${row.Username}</td>
+                        <td>${new Date(row.SubmittedAt).toLocaleString()}</td>
+                        <td style="font-weight: bold; font-size: 1.1rem; color: var(--primary);">${row.Score}</td>
+                        <td>
+                            ${row.IsGraded == 1
+                        ? '<span class="badge badge-success">已評分</span>'
+                        : '<span class="status-needs-grading"><i class="fas fa-exclamation-circle"></i> 待閱卷</span>'}
+                        </td>
+                        <td>
+                            <button class="btn btn-primary" style="padding: 4px 12px; font-size: 0.9rem;" onclick="openGrading(${row.RecordID})">
+                                ${row.IsGraded == 1 ? '查看詳情' : '批改'}
+                            </button>
+                        </td>
+                    </tr>
+                `).join('');
+            } else {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 2rem; color: #9CA3AF;">尚無提交記錄</td></tr>';
+            }
+        }
+
+        async function openGrading(recordId) {
+            currentRecordId = recordId;
+            const res = await apiGet(`/exams/grading.php?record_id=${recordId}`);
+
+            if (res.success) {
+                renderGradingView(res.data);
+                document.getElementById('gradingModal').classList.add('active');
+            }
+        }
+
+        function renderGradingView(data) {
+            const container = document.getElementById('gradingContent');
+            // answers 可能是 JSON 字串，需要解析
+            // 這裡假設後端會處理好完整結構，或者我們手動合併
+            // 實際上 grading.php 應該回傳完整的題目+學生答案+該題得分
+
+            // 暫時 Mockup 結構，等待後端實作
+            // 假設 data 是: { details: [ { QuestionType, Content, UserAnswer, Score, MaxPoints, QuestionID } ] }
+
+            container.innerHTML = data.details.map(q => `
+                <div style="margin-bottom: 2rem; border-bottom: 1px solid #F3F4F6; padding-bottom: 1rem;">
+                    <div style="display:flex; justify-content:space-between; margin-bottom: 0.5rem;">
+                        <span class="badge ${getBadgeColor(q.QuestionType)}">${getBadgeName(q.QuestionType)}</span>
+                        <span>得分: ${q.Score} / ${q.MaxPoints}</span>
+                    </div>
+                    <p style="font-weight: 500; margin-bottom: 1rem; font-size: 1.1rem;">${q.Content}</p>
+                    
+                    <div style="background: #F9FAFB; padding: 1rem; border-radius: 8px;">
+                        <div style="font-size: 0.8rem; color: #6B7280; margin-bottom: 0.25rem;">學生作答：</div>
+                        <div style="font-size: 1rem;">${formatAnswer(q.QuestionType, q.UserAnswer)}</div>
+                    </div>
+                    
+                    ${q.QuestionType === 'SHORT_ANSWER' ? `
+                        <div style="margin-top: 1rem; display: flex; align-items: center; gap: 1rem;">
+                            <label style="font-weight: bold; color: #D97706;">人工給分：</label>
+                            <input type="number" class="form-input manual-score" 
+                                data-qid="${q.QuestionID}" 
+                                value="${q.Score}" 
+                                max="${q.MaxPoints}" min="0" 
+                                style="width: 100px;">
+                            <span style="color: #6B7280; font-size: 0.9rem;">(最高 ${q.MaxPoints} 分)</span>
+                        </div>
+                    ` : ''}
+                </div>
+             `).join('');
+        }
+
+        function formatAnswer(type, ans) {
+            if (type === 'TRUE_FALSE') return ans === 'True' ? '正確' : '錯誤';
+            // 多選處理...
+            return ans;
+        }
+
+        function getBadgeColor(type) {
+            return {
+                'SINGLE_CHOICE': 'badge-primary',
+                'MULTIPLE_CHOICE': 'badge-warning',
+                'TRUE_FALSE': 'badge-info',
+                'SHORT_ANSWER': 'badge-secondary'
+            }[type] || 'badge-primary';
+        }
+
+        function getBadgeName(type) {
+            return {
+                'SINGLE_CHOICE': '單選題',
+                'MULTIPLE_CHOICE': '多選題',
+                'TRUE_FALSE': '是非題',
+                'SHORT_ANSWER': '簡答題'
+            }[type] || type;
+        }
+
+        async function submitGrading() {
+            const inputs = document.querySelectorAll('.manual-score');
+            const grades = [];
+
+            inputs.forEach(input => {
+                grades.push({
+                    question_id: input.dataset.qid,
+                    score: parseFloat(input.value)
+                });
+            });
+
+            if (grades.length === 0) {
+                // 如果沒有簡答題，直接關閉即可
+                closeModal();
+                return;
+            }
+
+            const res = await apiPost('/exams/grading.php', {
+                record_id: currentRecordId,
+                grades: grades
+            });
+
+            if (res.success) {
+                alert('評分已更新');
+                closeModal();
+                loadGrades();
+            } else {
+                alert('更新失敗');
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('gradingModal').classList.remove('active');
+        }
+
+        function checkAuth(role) {
+            apiGet('/auth/session.php').then(res => {
+                if (!res.success || res.data.role !== role) location.href = '../index.html';
+                document.getElementById('userName').textContent = res.data.username;
+                init();
+            });
+        }
+
+        function logout() {
+            apiPost('/auth/logout.php').then(() => location.href = '../index.html');
+        }
+    </script>
+</body>
+
+</html>

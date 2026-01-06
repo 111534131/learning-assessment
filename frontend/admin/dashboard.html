@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理員儀表板</title>
+    <link rel="stylesheet" href="../assets/css/global.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .role-badge {
+            padding: 0.25rem 0.75rem;
+            border-radius: 9999px;
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+
+        .role-admin {
+            background-color: #FEE2E2;
+            color: #DC2626;
+        }
+
+        .role-teacher {
+            background-color: #DBEAFE;
+            color: #2563EB;
+        }
+
+        .role-student {
+            background-color: #D1FAE5;
+            color: #059669;
+        }
+
+        .sidebar {
+            background: #1e1b4b;
+            /* Dark indigo for admin distinction */
+        }
+
+        /* Modal Styles */
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.5);
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 24px;
+            border-radius: 12px;
+            width: 90%;
+            max-width: 500px;
+            box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            animation: modalSlideIn 0.3s ease-out;
+        }
+
+        @keyframes modalSlideIn {
+            from {
+                transform: translateY(20px);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .modal-body {
+            margin-bottom: 20px;
+        }
+
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        .close-modal {
+            background: none;
+            border: none;
+            font-size: 24px;
+            cursor: pointer;
+            color: #6B7280;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="layout-container">
+        <!-- 側邊欄 -->
+        <aside class="sidebar">
+            <div class="brand">
+                <i class="fas fa-user-shield"></i>
+                <span>管理員系統</span>
+            </div>
+            <nav class="nav-menu">
+                <a href="dashboard.html" class="nav-item active"><i class="fas fa-users-cog"></i><span>帳號管理</span></a>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="user-profile">
+                    <div class="avatar" style="background-color: var(--danger);">管</div>
+                    <div class="user-info">
+                        <h4 id="userName">Admin</h4>
+                        <span id="userId">Administrator</span>
+                    </div>
+                </div>
+                <button onclick="logout()" class="btn btn-danger" style="width: 100%; justify-content: center;">
+                    <i class="fas fa-sign-out-alt"></i> 登出
+                </button>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <div class="page-header">
+                <div class="page-title">
+                    <h1>👥 帳號管理</h1>
+                    <p>檢視所有使用者並管理其存取權限</p>
+                </div>
+            </div>
+
+            <div class="content-card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                    <h3>使用者列表</h3>
+                    <div style="display: flex; gap: 10px;">
+                        <input type="text" id="searchInput" placeholder="搜尋姓名或學號..." class="form-input"
+                            style="width: 250px;">
+                        <button class="btn btn-primary" onclick="loadUsers()"><i class="fas fa-sync-alt"></i>
+                            重新載入</button>
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>ID / 學號</th>
+                                <th>姓名</th>
+                                <th>角色</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="userTableBody">
+                            <tr>
+                                <td colspan="4" style="text-align:center;">載入中...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 重置密碼 Modal -->
+    <div id="resetModal" class="modal">
+        <div class="modal-content" style="max-width: 400px;">
+            <div class="modal-header">
+                <h3>🔒 重置密碼</h3>
+                <button class="close-modal" onclick="closeModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <p>正在重置使用者 <strong id="resetTargetName"></strong> 的密碼。</p>
+                <div class="form-group">
+                    <label class="form-label">新密碼</label>
+                    <input type="text" id="newPassword" class="form-input" value="123456" placeholder="請輸入新密碼">
+                    <p style="font-size: 0.85rem; color: #6B7280; margin-top: 5px;">預設為 123456</p>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-outline" onclick="closeModal()">取消</button>
+                <button class="btn btn-danger" onclick="confirmReset()">確認重置</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="../assets/js/api.js"></script>
+    <script>
+        let currentUserToReset = null;
+        let allUsers = [];
+
+        // Check Auth
+        async function checkAuth() {
+            try {
+                const response = await fetch('/backend/api/auth/session.php');
+                const data = await response.json();
+                if (!data.success || data.data.role !== 'ADMIN') {
+                    alert('權限不足');
+                    window.location.href = '../index.html';
+                }
+                document.getElementById('userName').textContent = data.data.username;
+            } catch (error) {
+                window.location.href = '../index.html';
+            }
+        }
+
+        async function loadUsers() {
+            try {
+                const res = await apiGet('/admin/users.php');
+                if (res.success) {
+                    allUsers = res.data;
+                    renderUsers(allUsers);
+                } else {
+                    alert('載入失敗: ' + res.message);
+                }
+            } catch (e) {
+                console.error(e);
+            }
+        }
+
+        function renderUsers(users) {
+            const tbody = document.getElementById('userTableBody');
+            tbody.innerHTML = '';
+
+            if (users.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;">沒有使用者資料</td></tr>';
+                return;
+            }
+
+            users.forEach(user => {
+                const roleBadge = user.Role === 'ADMIN' ? '<span class="role-badge role-admin">管理員</span>' :
+                    user.Role === 'TEACHER' ? '<span class="role-badge role-teacher">教師</span>' :
+                        '<span class="role-badge role-student">學生</span>';
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td>${user.UserID}</td>
+                    <td>${user.Username}</td>
+                    <td>${roleBadge}</td>
+                    <td>
+                        <button class="btn btn-sm btn-outline" onclick="openResetModal('${user.UserID}', '${user.Username}')">
+                            <i class="fas fa-key"></i> 重置密碼
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        // Search functionality
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            const term = e.target.value.toLowerCase();
+            const filtered = allUsers.filter(u =>
+                u.Username.toLowerCase().includes(term) ||
+                u.UserID.toLowerCase().includes(term)
+            );
+            renderUsers(filtered);
+        });
+
+        // Modal Logic
+        function openResetModal(id, name) {
+            currentUserToReset = id;
+            document.getElementById('resetTargetName').textContent = name;
+            document.getElementById('newPassword').value = '123456';
+            document.getElementById('resetModal').style.display = 'flex';
+        }
+
+        function closeModal() {
+            document.getElementById('resetModal').style.display = 'none';
+            currentUserToReset = null;
+        }
+
+        async function confirmReset() {
+            if (!currentUserToReset) return;
+
+            const newPwd = document.getElementById('newPassword').value;
+            if (!newPwd) return alert('請輸入密碼');
+
+            try {
+                const res = await apiPost('/admin/reset_password.php', {
+                    user_id: currentUserToReset,
+                    new_password: newPwd
+                });
+
+                if (res.success) {
+                    alert('密碼重置成功！');
+                    closeModal();
+                } else {
+                    alert('重置失敗: ' + res.message);
+                }
+            } catch (e) {
+                alert('系統錯誤');
+            }
+        }
+
+        function logout() {
+            apiPost('/auth/logout.php').then(() => location.href = '../index.html');
+        }
+
+        // Init
+        checkAuth();
+        loadUsers();
+    </script>
+</body>
+
+</html>

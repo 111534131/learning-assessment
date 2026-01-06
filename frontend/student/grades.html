@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>成績查詢 | 學生端</title>
+    <link rel="stylesheet" href="../assets/css/global.css">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+
+<body>
+    <div class="layout-container">
+        <aside class="sidebar">
+            <div class="brand">
+                <i class="fas fa-graduation-cap"></i>
+                <span>評量系統</span>
+            </div>
+            <nav class="nav-menu">
+                <a href="dashboard.html" class="nav-item"><i class="fas fa-home"></i><span>總覽</span></a>
+                <a href="exams.html" class="nav-item"><i class="fas fa-pen-to-square"></i><span>我的測驗</span></a>
+                <a href="grades.html" class="nav-item active"><i class="fas fa-chart-line"></i><span>成績查詢</span></a>
+                <a href="mistakes.html" class="nav-item"><i class="fas fa-book-open"></i><span>錯題本</span></a>
+            </nav>
+            <div class="sidebar-footer">
+                <div class="user-profile">
+                    <div class="avatar" id="userAvatar">學</div>
+                    <div class="user-info">
+                        <h4 id="userName">載入中...</h4>
+                        <span id="userId">Student</span>
+                    </div>
+                </div>
+                <button onclick="logout()" class="btn btn-danger" style="width: 100%; justify-content: center;"><i
+                        class="fas fa-sign-out-alt"></i> 登出</button>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <div class="page-header">
+                <div class="page-title">
+                    <h1>🏆 成績查詢</h1>
+                    <p>檢視您的測驗表現與得分詳情</p>
+                </div>
+            </div>
+
+            <div class="content-card">
+                <table class="table" style="width: 100%; border-collapse: separate; border-spacing: 0;">
+                    <thead>
+                        <tr style="background-color: #F9FAFB; text-align: left;">
+                            <th style="padding: 1rem; border-bottom: 2px solid #E5E7EB;">測驗名稱</th>
+                            <th style="padding: 1rem; border-bottom: 2px solid #E5E7EB;">提交時間</th>
+                            <th style="padding: 1rem; border-bottom: 2px solid #E5E7EB;">狀態</th>
+                            <th style="padding: 1rem; border-bottom: 2px solid #E5E7EB;">得分</th>
+                            <th style="padding: 1rem; border-bottom: 2px solid #E5E7EB;">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="gradeList">
+                        <tr>
+                            <td colspan="5" style="text-align: center; padding: 2rem; color: #9CA3AF;">
+                                <i class="fas fa-spinner fa-spin"></i> 載入中...
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </main>
+    </div>
+
+    <script src="../assets/js/api.js"></script>
+    <script>
+        async function checkAuth() {
+            try {
+                const response = await fetch('/backend/api/auth/session.php');
+                const data = await response.json();
+                if (!data.success || data.data.role !== 'STUDENT') location.href = '../index.html';
+                document.getElementById('userName').textContent = data.data.username;
+                document.getElementById('userId').textContent = data.data.user_id;
+                document.getElementById('userAvatar').textContent = data.data.username.charAt(0);
+
+                loadGrades();
+            } catch { location.href = '../index.html'; }
+        }
+
+        async function loadGrades() {
+            try {
+                const res = await apiGet('/records/records.php');
+                const tbody = document.getElementById('gradeList');
+
+                if (!res.success || res.data.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 2rem; color: #9CA3AF;">尚無測驗記錄</td></tr>';
+                    return;
+                }
+
+                tbody.innerHTML = res.data.map(record => {
+                    // 狀態判斷
+                    let statusHtml = '';
+                    let scoreHtml = '';
+
+                    // 簡化判斷：如果需要人工評分且分數為 null，則顯示等待評分
+                    if (record.ManualGradeRequired == 1 && record.Score == null) {
+                        statusHtml = '<span style="background: #FFFBEB; color: #D97706; padding: 4px 8px; border-radius: 999px; font-size: 12px; font-weight: 600;">等待評分</span>';
+                        scoreHtml = '<span style="color: #9CA3AF;">待定</span> / ' + record.TotalPoints;
+                    } else {
+                        // 及格判斷 (假設 60% 及格)
+                        const passingScore = record.TotalPoints * 0.6;
+                        if (record.Score >= passingScore) {
+                            statusHtml = '<span style="background: #ECFDF5; color: #059669; padding: 4px 8px; border-radius: 999px; font-size: 12px; font-weight: 600;">及格</span>';
+                            scoreHtml = `<span style="font-weight: 700; color: #059669;">${record.Score}</span> / ${record.TotalPoints}`;
+                        } else {
+                            statusHtml = '<span style="background: #FEF2F2; color: #DC2626; padding: 4px 8px; border-radius: 999px; font-size: 12px; font-weight: 600;">不及格</span>';
+                            scoreHtml = `<span style="font-weight: 700; color: #DC2626;">${record.Score}</span> / ${record.TotalPoints}`;
+                        }
+                    }
+
+                    return `
+                        <tr>
+                            <td style="padding: 1rem; border-bottom: 1px solid #F3F4F6;">
+                                <div style="font-weight: 500;">${record.ExamTitle}</div>
+                            </td>
+                            <td style="padding: 1rem; border-bottom: 1px solid #F3F4F6;">${record.SubmittedAt}</td>
+                            <td style="padding: 1rem; border-bottom: 1px solid #F3F4F6;">${statusHtml}</td>
+                            <td style="padding: 1rem; border-bottom: 1px solid #F3F4F6;">${scoreHtml}</td>
+                            <td style="padding: 1rem; border-bottom: 1px solid #F3F4F6;">
+                                <button class="btn btn-outline" style="padding: 4px 12px; font-size: 12px;" onclick="viewDetail(${record.RecordID})">查看詳情</button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+
+            } catch (e) {
+                console.error(e);
+                document.getElementById('gradeList').innerHTML = '<tr><td colspan="5" style="text-align: center; color: red;">載入失敗</td></tr>';
+            }
+        }
+
+        function viewDetail(id) {
+            // TODO: Implement detail view logic, maybe a modal or new page
+            alert('詳情功能開發中');
+        }
+
+        function logout() {
+            fetch('/backend/api/auth/logout.php', { method: 'POST' }).then(() => location.href = '../index.html');
+        }
+        checkAuth();
+    </script>
+</body>
+
+</html>

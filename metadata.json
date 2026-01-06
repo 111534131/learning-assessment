@@ -1,0 +1,7 @@
+{
+  "name": "Self-Learning Assessment System",
+  "description": "A comprehensive digital learning assessment platform featuring AI-assisted question generation, real-time analytics, and secure online testing for teachers and students.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
